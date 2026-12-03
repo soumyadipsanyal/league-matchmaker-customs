@@ -13,12 +13,12 @@
  * filled in order, so game 1's off-roles are owed in game 2, and the result
  * says who is still owed so the next Make teams can carry it on.
  */
-import { ROLES } from '../lib/roles.ts';
+import { ROLES, type Role } from '../lib/roles.ts';
 import { lineupKey, type Placement } from './lineup.ts';
 
 export { lineupKey, type Placement };
 import { Balancer, maskOf, type Lineup, type SlotMatrix } from './balance.ts';
-import { SEARCH_TIME_MS, SHUFFLE_TOLERANCE } from './constants.ts';
+import { SEARCH_TIME_MS, SHUFFLE_TOLERANCE, WEIGHTS } from './constants.ts';
 import { rolePenalty } from './score.ts';
 import { makeRng, randInt, shuffleInPlace, type Rng } from './rng.ts';
 import { SEATS, freshStart, scheduleFromOrder, scheduleKey, sitOutsPerGame, type RotationStart, type Schedule } from './rotation.ts';
@@ -49,6 +49,13 @@ export interface MatchRequest {
    * it, the sit-outs are searched to make the best games (not used by the app).
    */
   sitOrder?: string[];
+  /**
+   * How often each player has already been put in each off-role (recent
+   * nights, and tonight's saved games). Each earlier time costs
+   * WEIGHTS.sameOffRole more, so nobody keeps landing in the same off-role.
+   * Games made now count too, game by game.
+   */
+  roleCounts?: Record<string, Partial<Record<Role, number>>>;
 }
 
 export interface MatchGame {
@@ -74,20 +81,24 @@ export interface MatchResult {
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-function toMatrix(players: MatchPlayer[], owed: ReadonlySet<number>): SlotMatrix {
+/** counts[player][role]: times already put in that role off main. */
+type RoleCounts = number[][];
+
+function toMatrix(players: MatchPlayer[], owed: ReadonlySet<number>, counts: RoleCounts): SlotMatrix {
   const n = players.length;
   const value = new Float64Array(n * 5);
   const penalty = new Float64Array(n * 5);
   players.forEach((p, i) =>
     p.slots.forEach((s, r) => {
       value[i * 5 + r] = s.value;
-      penalty[i * 5 + r] = rolePenalty(s, owed.has(i));
+      penalty[i * 5 + r] = rolePenalty(s, owed.has(i)) + (s.steps > 0 ? WEIGHTS.sameOffRole * (counts[i]?.[r] ?? 0) : 0);
     }),
   );
   return { n, value, penalty };
 }
 
 const owedKey = (owed: ReadonlySet<number>) => [...owed].sort((a, b) => a - b).join(',');
+const stateKey = (owed: ReadonlySet<number>, counts: RoleCounts) => `${owedKey(owed)}#${counts.map((r) => r.join(',')).join('|')}`;
 
 interface Visited {
   schedule: Schedule;
@@ -103,16 +114,18 @@ interface Search {
   best: Visited;
   /** Owed at the start of the night (player indices). */
   owed: Set<number>;
+  /** Off-role counts at the start of the night. */
+  counts: RoleCounts;
   /** Balancers for other owed sets, as later games need them. */
   balancers: Map<string, Balancer>;
 }
 
-function balancerFor(s: Search, owed: ReadonlySet<number>): Balancer {
-  const k = owedKey(owed);
-  if (k === owedKey(s.owed)) return s.balancer;
+function balancerFor(s: Search, owed: ReadonlySet<number>, counts: RoleCounts): Balancer {
+  const k = stateKey(owed, counts);
+  if (k === stateKey(s.owed, s.counts)) return s.balancer;
   let b = s.balancers.get(k);
   if (!b) {
-    b = new Balancer(toMatrix(s.players, owed));
+    b = new Balancer(toMatrix(s.players, owed, counts));
     s.balancers.set(k, b);
   }
   return b;
@@ -129,13 +142,19 @@ function playNight(
 ): { games: { lineup: Lineup; out: number[]; best: number }[]; owed: Set<number> } {
   const n = s.players.length;
   const owed = new Set(s.owed);
+  const counts = s.counts.map((r) => [...r]);
   const games = schedule.map((out, g) => {
-    const bal = balancerFor(s, owed);
+    const bal = balancerFor(s, owed, counts);
     const ten = playingIn(n, out);
     const lineup = choose(bal, ten, g);
     const best = bal.best(ten);
-    // Whoever played: owed next time if off main now, square again if on main.
-    const settle = (p: number, r: number) => (s.players[p].slots[r].steps > 0 ? owed.add(p) : owed.delete(p));
+    // Whoever played: owed next time if off main now (and that off-role counts once more), square again if on main.
+    const settle = (p: number, r: number) => {
+      if (s.players[p].slots[r].steps > 0) {
+        owed.add(p);
+        counts[p][r]++;
+      } else owed.delete(p);
+    };
     lineup.blue.forEach(settle);
     lineup.red.forEach(settle);
     return { lineup, out, best };
@@ -149,18 +168,26 @@ const playingIn = (n: number, out: readonly number[]) => {
 };
 
 /** One schedule fixed in advance (sit-outs drawn before the teams): only the lineups are left to choose. */
-function fixedSchedule(players: MatchPlayer[], schedule: Schedule, owed: Set<number>): Search {
+function fixedSchedule(players: MatchPlayer[], schedule: Schedule, owed: Set<number>, counts: RoleCounts): Search {
   const n = players.length;
-  const balancer = new Balancer(toMatrix(players, owed));
+  const balancer = new Balancer(toMatrix(players, owed, counts));
   const total = schedule.reduce((s, out) => s + balancer.best(playingIn(n, out)), 0);
   const best: Visited = { schedule, total };
-  return { key: '', players, balancer, owed, balancers: new Map(), visited: new Map([[scheduleKey(schedule), best]]), best };
+  return { key: '', players, balancer, owed, counts, balancers: new Map(), visited: new Map([[scheduleKey(schedule), best]]), best };
 }
 
-function searchSchedules(players: MatchPlayer[], games: number, rng: Rng, budgetMs: number, owed: Set<number>, start: RotationStart): Search {
+function searchSchedules(
+  players: MatchPlayer[],
+  games: number,
+  rng: Rng,
+  budgetMs: number,
+  owed: Set<number>,
+  start: RotationStart,
+  counts: RoleCounts,
+): Search {
   const n = players.length;
-  const balancer = new Balancer(toMatrix(players, owed));
-  const base = { players, balancer, owed, balancers: new Map<string, Balancer>(), key: '' };
+  const balancer = new Balancer(toMatrix(players, owed, counts));
+  const base = { players, balancer, owed, counts, balancers: new Map<string, Balancer>(), key: '' };
   const visited = new Map<string, Visited>();
   const evalSchedule = (schedule: Schedule): Visited => {
     const key = scheduleKey(schedule);
@@ -410,15 +437,16 @@ export function createMatchmaker() {
       for (let i = 0; i < players.length; i++) seen.add(i);
       order = [...seen];
     }
-    const key = JSON.stringify([players, games, owedKey(startOwed), start, order]);
+    const startCounts: RoleCounts = players.map((p) => ROLES.map((r) => Math.max(0, Math.floor(req.roleCounts?.[p.name]?.[r] ?? 0))));
+    const key = JSON.stringify([players, games, owedKey(startOwed), start, order, startCounts]);
     const owedNames = (o: Set<number>) => [...o].map((i) => players[i].name).sort((a, b) => a.localeCompare(b));
 
     if (req.mode === 'make' || !last || last.key !== key) {
       if (order) {
-        last = fixedSchedule(players, scheduleFromOrder(order, games, start), startOwed);
+        last = fixedSchedule(players, scheduleFromOrder(order, games, start), startOwed, startCounts);
       } else {
         const rng = makeRng(req.mode === 'make' ? 1 : (req.seed ?? 1));
-        last = searchSchedules(players, games, rng, req.timeBudgetMs ?? SEARCH_TIME_MS, startOwed, start);
+        last = searchSchedules(players, games, rng, req.timeBudgetMs ?? SEARCH_TIME_MS, startOwed, start, startCounts);
       }
       last.key = key;
     }

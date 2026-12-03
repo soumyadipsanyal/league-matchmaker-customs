@@ -6,6 +6,7 @@
  * across the night, and nobody is off their main role twice running.
  */
 import { ROLES, isRole, type Role } from './roles.ts';
+import type { StatsFile } from './stats.ts';
 import type { TeamsGame } from './teams.ts';
 
 export interface RecordPlacement {
@@ -165,6 +166,68 @@ export function validateSitOutHistory(data: unknown, names: ReadonlySet<string>)
     }
   });
   return errs;
+}
+
+/** One game we know about. `out` is null when the night was only typed in from the scoreboards. */
+export interface KnownGame {
+  date: string;
+  placements: RecordPlacement[];
+  out: string[] | null;
+}
+
+/**
+ * Every game we know about, oldest first: games saved with the Save button,
+ * plus nights only typed in from the post-game scoreboards (Stats), which say
+ * who played where but not who sat out.
+ */
+export function knownGames(records: RecordsFile, stats: StatsFile): KnownGame[] {
+  const saved = new Set(records.nights.filter((n) => n.games.length).map((n) => n.date));
+  const out: KnownGame[] = [];
+  for (const n of records.nights) for (const g of n.games) out.push({ date: n.date, placements: [...g.blue, ...g.red], out: g.out });
+  for (const n of stats.nights) {
+    if (saved.has(n.date)) continue;
+    for (const g of [...n.games].sort((a, b) => a.game - b.game)) {
+      const placements = [...g.blue, ...g.red].flatMap((l) => (l.role ? [{ name: l.player, role: l.role }] : []));
+      out.push({ date: n.date, placements, out: null });
+    }
+  }
+  // Stable: games within a night keep their order.
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** How many recent nights (tonight included) count towards "the same off-role again". */
+export const RECENT_NIGHTS = 4;
+
+export interface PlayerHistory {
+  /** Off their main role in the last game they played (sat-out games and games they missed don't change that): owed it next. */
+  owed: string[];
+  /** Sat out the last game they were at, however many games they missed since: they play next. */
+  lastOut: string[];
+  /** How often each player was put in each off-role over the last few nights. */
+  offRoles: Record<string, Partial<Record<Role, number>>>;
+}
+
+/** What each player's own past games mean for the next teams. `mains` is each player's main roles. */
+export function playerHistory(games: readonly KnownGame[], mains: ReadonlyMap<string, readonly Role[]>, recentNights = RECENT_NIGHTS): PlayerHistory {
+  const lastPlayedOff = new Map<string, boolean>();
+  const lastWasOut = new Map<string, boolean>();
+  const recent = new Set([...new Set(games.map((g) => g.date))].sort().slice(-recentNights));
+  const offRoles: PlayerHistory['offRoles'] = {};
+  for (const g of games) {
+    for (const p of g.placements) {
+      const m = mains.get(p.name);
+      const off = m !== undefined && m.length > 0 && !m.includes(p.role);
+      lastPlayedOff.set(p.name, off);
+      lastWasOut.set(p.name, false);
+      if (off && recent.has(g.date)) {
+        const r = (offRoles[p.name] ??= {});
+        r[p.role] = (r[p.role] ?? 0) + 1;
+      }
+    }
+    for (const name of g.out ?? []) lastWasOut.set(name, true);
+  }
+  const yes = (m: Map<string, boolean>) => [...m].filter(([, v]) => v).map(([n]) => n).sort((a, b) => a.localeCompare(b));
+  return { owed: yes(lastPlayedOff), lastOut: yes(lastWasOut), offRoles };
 }
 
 export interface NightState {

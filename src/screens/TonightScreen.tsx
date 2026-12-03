@@ -82,8 +82,8 @@ export function TonightScreen(props: Props) {
               <circle cx="12" cy="12" r="9" />
               <path d="M12 11v6M12 7.5v.5" />
             </svg>
-            Only main roles are shown, but all players are considered for secondary roles as well. Main roles are preferred, and nobody is
-            off-role two games running.
+            Only main roles are shown, but all players are considered for secondary roles as well. Main roles are preferred, nobody is
+            off-role two games running, and nobody keeps getting the same off-role.
           </p>
           <div className="recordbar">
             <button type="button" className="btn ghost sm recbtn" aria-pressed={props.useRecord} onClick={props.onUseRecord}>
@@ -122,7 +122,7 @@ export function TonightScreen(props: Props) {
                 {props.today.games === 0
                   ? `Nothing saved yet for ${props.today.label}. The organiser saves games from the Teams tab.`
                   : `${props.today.label}: ${plural(props.today.games, 'game')} saved.` +
-                    (props.today.lastOut.length ? ` ${andList(props.today.lastOut)} sat out last game, so they play next.` : '')}
+                    (props.today.lastOut.length ? ` ${andList(props.today.lastOut)} sat out their last game, so they play next.` : '')}
                 {props.today.note && ` ${props.today.note}`}
               </p>
             )}

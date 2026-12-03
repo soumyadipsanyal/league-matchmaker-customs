@@ -21,8 +21,10 @@ import {
   currentNight,
   emptyRecords,
   mergeRecords,
+  knownGames,
   nightState,
   pastSitOuts,
+  playerHistory,
   recentlyFinished,
   recordKey,
   toRecordGame,
@@ -31,6 +33,7 @@ import {
   type RecordsFile,
   type SitOutHistory,
 } from './lib/records.ts';
+import type { StatsFile } from './lib/stats.ts';
 import { mergeRoster, type LockedRosterFile, type SecretRoster } from './lib/roster.ts';
 import type { SaveLockFile, SaveSecret } from './lib/savelock.ts';
 import { unscrambleJson } from './lib/scramble.ts';
@@ -62,8 +65,10 @@ const SITOUT_HISTORY: SitOutHistory = validateSitOutHistory(sitOutHistoryJson, N
 /** A fair random number in [0, 1), for drawing who sits out. */
 const fairRandom = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 
+/** The scoreboards typed in for Stats: also say who played where on nights that weren't saved game by game. */
+const STATS_FILE = statsJson as unknown as StatsFile;
 /** Nights whose stats have been typed in. */
-const STATS_NIGHTS = new Set((statsJson as { nights: { date: string }[] }).nights.map((n) => n.date));
+const STATS_NIGHTS = new Set(STATS_FILE.nights.map((n) => n.date));
 
 /** What "All matches done" is doing, for the organiser. */
 interface FinishStatus {
@@ -144,6 +149,8 @@ export function App() {
   // Who was off their main role in the last game of teams made on this visit.
   // Kept in memory only, so a refresh starts afresh.
   const [owed, setOwed] = useState<string[]>([]);
+  // Whether teams were made on this visit: until then, who's owed a main role comes from earlier nights.
+  const [madeThisVisit, setMadeThisVisit] = useState(false);
   const [settings] = useState(initialSettings);
   const [drop, setDrop] = useState<number>(settings.drop);
   const [background, setBackground] = useState<string>(settings.background);
@@ -164,6 +171,9 @@ export function App() {
   const tonight = records.nights.find((n) => n.date === today);
   const todayState = useMemo(() => nightState(tonight, MAINS), [tonight]);
   const finished = recentlyFinished(records);
+  // Each player's own last game (played or sat out), across nights; tonight's saved games only with "Use today's match record".
+  const pastGames = useMemo(() => knownGames(records, STATS_FILE), [records]);
+  const historyNow = useMemo(() => playerHistory(useRecord ? pastGames : pastGames.filter((g) => g.date !== today), MAINS), [pastGames, useRecord, today]);
 
   useEffect(() => {
     const onHash = () => {
@@ -197,6 +207,7 @@ export function App() {
               priority: teams.priority,
               history: teams.history,
               sitOrder: teams.sitOrder,
+              roleCounts: teams.roleCounts,
             }
           : null,
       ),
@@ -273,24 +284,39 @@ export function App() {
     setBusy('make');
     setMakeError('');
     try {
-      let priority = owed.filter((n) => names.includes(n));
+      const known = useRecord ? await refreshRecords() : records;
+      const night = currentNight(known);
+      // Each player's own past games: their last game (however many they missed since), and their recent off-roles.
+      const past = playerHistory(
+        knownGames(known, STATS_FILE).filter((g) => useRecord || g.date !== night),
+        MAINS,
+      );
+      let priority: string[];
       let history: Teams['history'];
-      let known = records;
       if (useRecord) {
-        const fresh = await refreshRecords();
-        known = fresh;
-        const night = currentNight(fresh);
-        const st = nightState(
-          fresh.nights.find((n) => n.date === night),
-          MAINS,
-        );
-        history = { satOut: st.satOut, lastOut: st.lastOut };
-        priority = st.owed.filter((n) => names.includes(n));
+        history = { satOut: nightState(known.nights.find((n) => n.date === night), MAINS).satOut, lastOut: past.lastOut };
+        priority = past.owed;
+      } else if (madeThisVisit) {
+        // Carry on from the teams made earlier on this visit.
+        priority = owed;
+      } else {
+        history = { satOut: {}, lastOut: past.lastOut };
+        priority = past.owed;
       }
+      priority = priority.filter((n) => names.includes(n));
+      const roleCounts = Object.fromEntries(Object.entries(past.offRoles).filter(([n]) => names.includes(n)));
       // Who sits out is drawn first, before any teams: fewest sit-outs on earlier nights first,
       // an equal chance for everyone level on that. Only then are the teams balanced.
       const sitOrder = drawSitOrder(names, pastSitOuts(known, SITOUT_HISTORY, currentNight(known)), fairRandom);
-      const res = await runMatch({ players: buildMatchPlayers(names, ROSTER, allowed, drop, tonight), games, mode: 'make', priority, history, sitOrder });
+      const res = await runMatch({
+        players: buildMatchPlayers(names, ROSTER, allowed, drop, tonight),
+        games,
+        mode: 'make',
+        priority,
+        history,
+        sitOrder,
+        roleCounts,
+      });
       setTeams((t) => ({
         games: res.games.map((g) => ({ blue: g.blue, red: g.red, out: g.out })),
         players: names,
@@ -299,9 +325,11 @@ export function App() {
         priority,
         history,
         sitOrder,
+        roleCounts,
         seq: (t?.seq ?? 0) + 1,
       }));
       setOwed(res.owed);
+      setMadeThisVisit(true);
       setGameIndex(0);
       setNotice('');
       setSaveStatus(null);
@@ -330,6 +358,7 @@ export function App() {
         history: teams.history,
         // Same sit-outs as when the teams were made: Shuffle only changes the teams.
         sitOrder: teams.sitOrder ?? sitOrderFromGames(teams.players, teams.games.map((g) => g.out)),
+        roleCounts: teams.roleCounts,
       });
       if (!res.changed) {
         setNotice('No other lineup is close enough to the fairest one, so these teams stay.');
@@ -433,10 +462,10 @@ export function App() {
             onClear={() => setSelected(new Set())}
             onGames={setGames}
             adjust={adjust}
-            owed={useRecord ? todayState.owed : owed}
+            owed={useRecord || !madeThisVisit ? historyNow.owed : owed}
             useRecord={useRecord}
             onUseRecord={() => setUseRecord((u) => !u)}
-            today={{ label: nightLabel(today), games: todayState.games, lastOut: todayState.lastOut, owed: todayState.owed, note: recordsNote }}
+            today={{ label: nightLabel(today), games: todayState.games, lastOut: historyNow.lastOut, owed: historyNow.owed, note: recordsNote }}
             organiser={Boolean(organiser)}
             finish={{ done: tonight?.done === true, canFinish: (tonight?.games.length ?? 0) > 0, status: finishStatus }}
             onFinish={finishNight}

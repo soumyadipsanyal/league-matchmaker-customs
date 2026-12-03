@@ -104,9 +104,9 @@ A night stays open, however late you play, until the organiser presses **All mat
 
 On the Tonight tab, **Use today's match record** makes the next teams carry on from today's saved games, read fresh from GitHub:
 
-1. Nobody who sat out the last saved game sits out again (this wins any clash).
+1. Nobody who sat out the last game they were at sits out again, even if they missed games in between (this wins any clash).
 2. Sit-outs stay fair across the whole night (nobody sits out twice before everyone has sat out once), and across nights (whoever has sat out least on earlier nights sits out first; the rest is a random draw).
-3. Nobody who was off their main role in their last saved game is off it again.
+3. Nobody who was off their main role in the last game they played is off it again, and nobody keeps getting the same off-role (see below).
 
 ### Setting up saving (once)
 
@@ -151,7 +151,9 @@ In the players table, gold, silver and bronze stars mark the top three in each s
 - Unlisted roles are a last resort, rated one step below the player's lowest role and flagged. A player with no roles set counts one step below main anywhere, also flagged.
 - An allowed one-trick counts at its rating (or the role rating if higher) when the player lands in that role.
 - Each game scores `4 × team gap + biggest lane gap + 0.4 × average lane gap + off-role cost + 10 × unlisted roles` (bot lane counts as a duo), and the lowest wins. The off-role cost is `0.6 + 0.8 × steps off main` for each player not on their main role, so main roles are preferred over a little balance (on our roster about 8.5 of 10 players get their main role).
-- **Nobody off-role two games running:** anyone who was off their main role in the last game they played costs an extra 8 if they're off it again, so it only happens when there's no reasonable alternative. Games in one Make teams are filled in order, and the last game of the previous Make teams counts too (until the page is refreshed), or today's saved games when **Use today's match record** is on.
+- **Each player's own last game counts.** "Last game" means the last game *that player* was at, however many games they missed since: sat out game 3, missed game 4, back for game 5? They play game 5. Off-role in game 3, missed game 4, back for game 5? They're owed their main role in game 5. This looks back across nights too.
+- **Nobody off-role two games running:** anyone who was off their main role in the last game they played costs an extra 8 if they're off it again, so it only happens when there's no reasonable alternative. Games in one Make teams are filled in order; before that it uses saved games and earlier nights (tonight's saved games when **Use today's match record** is on), or the previous Make teams on this visit.
+- **Not the same off-role again and again:** every time a player has been put in a particular off-role over the last four nights (tonight included) makes that same off-role cost 4 more for them, so it moves to a different role or someone else when it reasonably can. Nights saved with the Save button count, and so do nights only typed in for Stats (e.g. 26 November, when Shafkat played ADC all three games). In simulated eight-week seasons this cut repeated off-roles from 41% to 12% of off-role games, with team totals still about 0.2 rating points apart.
 - **Who sits out is decided first, before any teams are made**, never to make the games better. Whoever has sat out least on earlier nights goes first (saved games count by themselves; nights that weren't saved can be typed into `src/data/sitout-history.json`, e.g. week 1: Ere and Ridwan once each), and everyone level on that has an equal chance: a random draw. Within a night sit-outs rotate: nobody sits out twice before everyone has sat out once, and whoever sat out plays the next game.
 - Then each game's ten is balanced exactly, around those sit-outs. **Shuffle** keeps the same sit-outs and only changes the teams.
 - **Shuffle** picks another lineup within 0.5 of the best.

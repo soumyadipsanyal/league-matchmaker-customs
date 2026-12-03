@@ -7,8 +7,8 @@ export function Footer() {
           <p>
             With more than ten, who sits out is drawn first: whoever has sat out least on earlier nights goes first, and everyone else level on that
             has an equal chance. Nobody sits out twice before everyone has sat out once, and anyone who sits out a game plays the next. Then each
-            game's ten is split into two teams with totals as close as possible and lanes as even as they can be, preferring main roles, and nobody
-            is off their main role two games running.
+            game's ten is split into two teams with totals as close as possible and lanes as even as they can be, preferring main roles. Nobody is off
+            their main role two games running or keeps getting the same off-role, and "last game" always means that player's own last game.
           </p>
         </div>
         <div>

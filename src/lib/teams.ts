@@ -1,4 +1,4 @@
-import { ROLES, ROLE_NAME, isRole } from './roles.ts';
+import { ROLES, ROLE_NAME, isRole, type Role } from './roles.ts';
 import type { Player, PublicPlayer } from './roster.ts';
 import { placedSlot, type Slot } from '../engine/rating.ts';
 import { scoreLineup, type GameNumbers } from '../engine/score.ts';
@@ -31,6 +31,8 @@ export interface Teams {
   history?: { satOut: Record<string, number>; lastOut: string[] };
   /** The sit-out order drawn when the teams were made, so Shuffle keeps the same sit-outs. */
   sitOrder?: string[];
+  /** How often each player had already been put in each off-role when the teams were made. */
+  roleCounts?: Record<string, Partial<Record<Role, number>>>;
   /** Bumped on every make/shuffle, to replay the board animation. */
   seq: number;
 }
@@ -85,6 +87,18 @@ function cleanHistory(x: unknown, names: Set<string>): Teams['history'] {
   return { satOut, lastOut };
 }
 
+function cleanRoleCounts(x: unknown, names: Set<string>): Teams['roleCounts'] {
+  if (!x || typeof x !== 'object') return undefined;
+  const out: NonNullable<Teams['roleCounts']> = {};
+  for (const [n, roles] of Object.entries(x as Record<string, unknown>)) {
+    if (!names.has(n) || !roles || typeof roles !== 'object') continue;
+    for (const [r, c] of Object.entries(roles as Record<string, unknown>)) {
+      if (isRole(r) && typeof c === 'number' && Number.isInteger(c) && c > 0) (out[n] ??= {})[r] = c;
+    }
+  }
+  return out;
+}
+
 /** Checks teams loaded from storage against the current roster. */
 export function validTeams(x: unknown, names: Set<string>): Teams | null {
   if (!x || typeof x !== 'object') return null;
@@ -107,6 +121,7 @@ export function validTeams(x: unknown, names: Set<string>): Teams | null {
     priority: Array.isArray(t.priority) ? t.priority.filter((n) => typeof n === 'string' && t.players.includes(n)) : [],
     history: cleanHistory(t.history, names),
     sitOrder: Array.isArray(t.sitOrder) ? t.sitOrder.filter((n) => typeof n === 'string' && t.players.includes(n)) : undefined,
+    roleCounts: cleanRoleCounts(t.roleCounts, names),
     seq: 0,
   };
 }
