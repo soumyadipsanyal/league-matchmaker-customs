@@ -1,3 +1,56 @@
 {
-  "nights": []
+  "nights": [
+    {
+      "date": "2026-12-03",
+      "games": [
+        {
+          "blue": [
+            {
+              "name": "Azwad",
+              "role": "top"
+            },
+            {
+              "name": "Darky",
+              "role": "jg"
+            },
+            {
+              "name": "Envy",
+              "role": "mid"
+            },
+            {
+              "name": "Siv",
+              "role": "adc"
+            },
+            {
+              "name": "Shabab",
+              "role": "sp"
+            }
+          ],
+          "red": [
+            {
+              "name": "Faiyaz",
+              "role": "top"
+            },
+            {
+              "name": "Shafkat",
+              "role": "jg"
+            },
+            {
+              "name": "Ridwan",
+              "role": "mid"
+            },
+            {
+              "name": "Swoad",
+              "role": "adc"
+            },
+            {
+              "name": "Alif",
+              "role": "sp"
+            }
+          ],
+          "out": []
+        }
+      ]
+    }
+  ]
 }
