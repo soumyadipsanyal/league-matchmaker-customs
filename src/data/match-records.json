@@ -49,6 +49,53 @@
             }
           ],
           "out": []
+        },
+        {
+          "blue": [
+            {
+              "name": "Hiroshi",
+              "role": "top"
+            },
+            {
+              "name": "Azwad",
+              "role": "jg"
+            },
+            {
+              "name": "Envy",
+              "role": "mid"
+            },
+            {
+              "name": "Farsh",
+              "role": "adc"
+            },
+            {
+              "name": "Siv",
+              "role": "sp"
+            }
+          ],
+          "red": [
+            {
+              "name": "Shabab",
+              "role": "top"
+            },
+            {
+              "name": "Darky",
+              "role": "jg"
+            },
+            {
+              "name": "Ridwan",
+              "role": "mid"
+            },
+            {
+              "name": "Swoad",
+              "role": "adc"
+            },
+            {
+              "name": "Alif",
+              "role": "sp"
+            }
+          ],
+          "out": []
         }
       ]
     }
