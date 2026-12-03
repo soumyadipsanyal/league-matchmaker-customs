@@ -5,9 +5,10 @@ export function Footer() {
         <div>
           <h2>How teams are made</h2>
           <p>
-            Everyone who's in is split into two teams with totals as close as possible and lanes as even as they can be, preferring main roles, and
-            nobody is off their main role two games running. With more than ten, sit-outs rotate: nobody sits out twice before everyone has sat out once,
-            and anyone who sits out a game plays the next.
+            With more than ten, who sits out is drawn first: whoever has sat out least on earlier nights goes first, and everyone else level on that
+            has an equal chance. Nobody sits out twice before everyone has sat out once, and anyone who sits out a game plays the next. Then each
+            game's ten is split into two teams with totals as close as possible and lanes as even as they can be, preferring main roles, and nobody
+            is off their main role two games running.
           </p>
         </div>
         <div>

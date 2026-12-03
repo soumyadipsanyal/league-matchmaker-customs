@@ -29,6 +29,8 @@ export interface Teams {
   priority: string[];
   /** Today's saved games the teams carried on from (sit-out counts, last game's sit-outs), if used. */
   history?: { satOut: Record<string, number>; lastOut: string[] };
+  /** The sit-out order drawn when the teams were made, so Shuffle keeps the same sit-outs. */
+  sitOrder?: string[];
   /** Bumped on every make/shuffle, to replay the board animation. */
   seq: number;
 }
@@ -104,6 +106,7 @@ export function validTeams(x: unknown, names: Set<string>): Teams | null {
     adjust: cleanAdjustments(t.adjust, names, t.players),
     priority: Array.isArray(t.priority) ? t.priority.filter((n) => typeof n === 'string' && t.players.includes(n)) : [],
     history: cleanHistory(t.history, names),
+    sitOrder: Array.isArray(t.sitOrder) ? t.sitOrder.filter((n) => typeof n === 'string' && t.players.includes(n)) : undefined,
     seq: 0,
   };
 }

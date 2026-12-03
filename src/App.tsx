@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import lockedRoster from './data/roster.locked.json';
 import recordsJson from './data/match-records.json';
 import statsJson from './data/match-stats.json';
+import sitOutHistoryJson from './data/sitout-history.json';
 import saveLockJson from './data/save-lock.json';
 import { Footer } from './components/Footer.tsx';
 import { Backdrop } from './components/Icons.tsx';
@@ -10,6 +11,7 @@ import { UnlockDialog } from './components/UnlockDialog.tsx';
 import { runMatch } from './engine/client.ts';
 import { DEFAULT_STEP_DROP, STEP_DROP_MAX, STEP_DROP_MIN } from './engine/constants.ts';
 import { lineupKey } from './engine/lineup.ts';
+import { drawSitOrder, sitOrderFromGames } from './engine/rotation.ts';
 import { buildMatchPlayers, cleanAdjustments, type Adjustments } from './lib/adjust.ts';
 import { backgroundFiles } from './lib/assets.ts';
 import { markNightDone, readRecords, saveGame, SaveError, type SaveTarget } from './lib/github.ts';
@@ -20,11 +22,14 @@ import {
   emptyRecords,
   mergeRecords,
   nightState,
+  pastSitOuts,
   recentlyFinished,
   recordKey,
   toRecordGame,
   validateRecords,
+  validateSitOutHistory,
   type RecordsFile,
+  type SitOutHistory,
 } from './lib/records.ts';
 import { mergeRoster, type LockedRosterFile, type SecretRoster } from './lib/roster.ts';
 import type { SaveLockFile, SaveSecret } from './lib/savelock.ts';
@@ -52,6 +57,11 @@ const SAVE_LOCK = saveLockJson as unknown as SaveLockFile;
 const TARGET: SaveTarget = { repo: SAVE_LOCK.repo, branch: SAVE_LOCK.branch, path: SAVE_LOCK.path };
 /** The records as built into this version of the site. */
 const BUNDLED_RECORDS: RecordsFile = validateRecords(recordsJson).length ? emptyRecords() : (recordsJson as RecordsFile);
+/** Sit-outs on nights that weren't saved game by game. */
+const SITOUT_HISTORY: SitOutHistory = validateSitOutHistory(sitOutHistoryJson, NAMES).length ? { nights: [] } : (sitOutHistoryJson as SitOutHistory);
+/** A fair random number in [0, 1), for drawing who sits out. */
+const fairRandom = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+
 /** Nights whose stats have been typed in. */
 const STATS_NIGHTS = new Set((statsJson as { nights: { date: string }[] }).nights.map((n) => n.date));
 
@@ -179,7 +189,15 @@ export function App() {
       save(
         'teams',
         teams
-          ? { games: teams.games, players: teams.players, allowed: teams.allowed, adjust: teams.adjust, priority: teams.priority, history: teams.history }
+          ? {
+              games: teams.games,
+              players: teams.players,
+              allowed: teams.allowed,
+              adjust: teams.adjust,
+              priority: teams.priority,
+              history: teams.history,
+              sitOrder: teams.sitOrder,
+            }
           : null,
       ),
     [teams],
@@ -257,8 +275,10 @@ export function App() {
     try {
       let priority = owed.filter((n) => names.includes(n));
       let history: Teams['history'];
+      let known = records;
       if (useRecord) {
         const fresh = await refreshRecords();
+        known = fresh;
         const night = currentNight(fresh);
         const st = nightState(
           fresh.nights.find((n) => n.date === night),
@@ -267,7 +287,10 @@ export function App() {
         history = { satOut: st.satOut, lastOut: st.lastOut };
         priority = st.owed.filter((n) => names.includes(n));
       }
-      const res = await runMatch({ players: buildMatchPlayers(names, ROSTER, allowed, drop, tonight), games, mode: 'make', priority, history });
+      // Who sits out is drawn first, before any teams: fewest sit-outs on earlier nights first,
+      // an equal chance for everyone level on that. Only then are the teams balanced.
+      const sitOrder = drawSitOrder(names, pastSitOuts(known, SITOUT_HISTORY, currentNight(known)), fairRandom);
+      const res = await runMatch({ players: buildMatchPlayers(names, ROSTER, allowed, drop, tonight), games, mode: 'make', priority, history, sitOrder });
       setTeams((t) => ({
         games: res.games.map((g) => ({ blue: g.blue, red: g.red, out: g.out })),
         players: names,
@@ -275,6 +298,7 @@ export function App() {
         adjust: tonight,
         priority,
         history,
+        sitOrder,
         seq: (t?.seq ?? 0) + 1,
       }));
       setOwed(res.owed);
@@ -304,6 +328,8 @@ export function App() {
         avoid: teams.games.map(lineupKey),
         priority: teams.priority,
         history: teams.history,
+        // Same sit-outs as when the teams were made: Shuffle only changes the teams.
+        sitOrder: teams.sitOrder ?? sitOrderFromGames(teams.players, teams.games.map((g) => g.out)),
       });
       if (!res.changed) {
         setNotice('No other lineup is close enough to the fairest one, so these teams stay.');

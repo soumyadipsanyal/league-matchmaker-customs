@@ -91,3 +91,26 @@ export function scheduleProblem(n: number, schedule: Schedule, start: RotationSt
 }
 
 export const scheduleKey = (s: Schedule) => s.map((g) => g.join(',')).join('|');
+
+/**
+ * Who sits out first, drawn before any teams are made: whoever has sat out
+ * least on earlier nights goes first, and everyone level on that has an equal
+ * chance (a random draw). `random` returns a number in [0, 1).
+ */
+export function drawSitOrder(names: readonly string[], pastSitOuts: Readonly<Record<string, number>>, random: () => number): string[] {
+  const order = [...names];
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  // Stable sort: ties keep the random order.
+  return order.sort((a, b) => (pastSitOuts[a] ?? 0) - (pastSitOuts[b] ?? 0));
+}
+
+/** An order that gives back a set of games' sit-outs: game 1's first, then game 2's and so on, then everyone else. */
+export function sitOrderFromGames(names: readonly string[], outs: readonly (readonly string[])[]): string[] {
+  const order: string[] = [];
+  for (const g of outs) for (const n of g) if (!order.includes(n)) order.push(n);
+  for (const n of names) if (!order.includes(n)) order.push(n);
+  return order;
+}

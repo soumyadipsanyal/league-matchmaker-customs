@@ -1,0 +1,6 @@
+{
+  "note": "Sit-outs on nights whose games weren't saved with the Save button. Saved nights count by themselves. Whoever has sat out least sits out first; ties are drawn at random.",
+  "nights": [
+    { "date": "2026-11-26", "satOut": { "Ere": 1, "Ridwan": 1 } }
+  ]
+}

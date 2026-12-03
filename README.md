@@ -105,7 +105,7 @@ A night stays open, however late you play, until the organiser presses **All mat
 On the Tonight tab, **Use today's match record** makes the next teams carry on from today's saved games, read fresh from GitHub:
 
 1. Nobody who sat out the last saved game sits out again (this wins any clash).
-2. Sit-outs stay fair across the whole night (nobody sits out twice before everyone has sat out once).
+2. Sit-outs stay fair across the whole night (nobody sits out twice before everyone has sat out once), and across nights (whoever has sat out least on earlier nights sits out first; the rest is a random draw).
 3. Nobody who was off their main role in their last saved game is off it again.
 
 ### Setting up saving (once)
@@ -152,7 +152,8 @@ In the players table, gold, silver and bronze stars mark the top three in each s
 - An allowed one-trick counts at its rating (or the role rating if higher) when the player lands in that role.
 - Each game scores `4 × team gap + biggest lane gap + 0.4 × average lane gap + off-role cost + 10 × unlisted roles` (bot lane counts as a duo), and the lowest wins. The off-role cost is `0.6 + 0.8 × steps off main` for each player not on their main role, so main roles are preferred over a little balance (on our roster about 8.5 of 10 players get their main role).
 - **Nobody off-role two games running:** anyone who was off their main role in the last game they played costs an extra 8 if they're off it again, so it only happens when there's no reasonable alternative. Games in one Make teams are filled in order, and the last game of the previous Make teams counts too (until the page is refreshed), or today's saved games when **Use today's match record** is on.
-- Each ten is solved exactly. With more than ten, sit-outs rotate (nobody sits twice before everyone has sat once, and whoever sat out plays next); up to 14 players every schedule is checked, beyond that a time-boxed search runs in a Web Worker.
+- **Who sits out is decided first, before any teams are made**, never to make the games better. Whoever has sat out least on earlier nights goes first (saved games count by themselves; nights that weren't saved can be typed into `src/data/sitout-history.json`, e.g. week 1: Ere and Ridwan once each), and everyone level on that has an equal chance: a random draw. Within a night sit-outs rotate: nobody sits out twice before everyone has sat out once, and whoever sat out plays the next game.
+- Then each game's ten is balanced exactly, around those sit-outs. **Shuffle** keeps the same sit-outs and only changes the teams.
 - **Shuffle** picks another lineup within 0.5 of the best.
 - **Adjust for tonight** (under the player list) lowers a player's overall skill by up to 50% for tonight's teams only, e.g. if someone's ill or on a borrowed laptop. Every role and one-trick drops by that much; saved ratings don't change. The teams remember the adjustments they were made with, and a small "−20%" tag shows next to that player.
 

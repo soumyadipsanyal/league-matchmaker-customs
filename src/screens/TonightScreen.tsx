@@ -52,7 +52,7 @@ export function TonightScreen(props: Props) {
 
   let msg = '';
   if (short > 0) msg = `Pick ${plural(short, 'more player')} to make teams.`;
-  else if (count > 10) msg = `${plural(count - 10, 'player')} will sit out each game, in turn.`;
+  else if (count > 10) msg = `${plural(count - 10, 'player')} sit${count - 10 === 1 ? 's' : ''} out each game, drawn first: fewest past sit-outs, then at random.`;
   else msg = 'Exactly ten: everyone plays every game.';
 
   return (

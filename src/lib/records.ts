@@ -121,6 +121,52 @@ export function mergeRecords(a: RecordsFile, b: RecordsFile): RecordsFile {
   return out;
 }
 
+/** Sit-outs on nights that weren't saved game by game (src/data/sitout-history.json). */
+export interface SitOutHistory {
+  nights: { date: string; satOut: Record<string, number> }[];
+}
+
+/**
+ * How often each player has sat out on nights before tonight: every saved
+ * game's sit-outs, plus nights typed into the sit-out history by hand (unless
+ * that night was saved after all, so it isn't counted twice).
+ */
+export function pastSitOuts(file: RecordsFile, history: SitOutHistory, tonight: string): Record<string, number> {
+  const out: Record<string, number> = {};
+  const add = (name: string, c: number) => (out[name] = (out[name] ?? 0) + c);
+  const saved = new Set<string>();
+  for (const night of file.nights) {
+    if (night.date === tonight || night.games.length === 0) continue;
+    saved.add(night.date);
+    for (const g of night.games) for (const name of g.out) add(name, 1);
+  }
+  for (const night of history.nights) {
+    if (night.date === tonight || saved.has(night.date)) continue;
+    for (const [name, c] of Object.entries(night.satOut)) add(name, c);
+  }
+  return out;
+}
+
+/** Problems with the sit-out history file (empty = fine). */
+export function validateSitOutHistory(data: unknown, names: ReadonlySet<string>): string[] {
+  const errs: string[] = [];
+  const f = data as SitOutHistory;
+  if (!f || typeof f !== 'object' || !Array.isArray(f.nights)) return ['The sit-out history needs a "nights" list.'];
+  f.nights.forEach((n, i) => {
+    const at = `Night ${i + 1}${n?.date ? ` (${n.date})` : ''}`;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(n?.date ?? '')) errs.push(`${at}: "date" must look like 2026-11-26.`);
+    if (!n?.satOut || typeof n.satOut !== 'object') {
+      errs.push(`${at}: needs "satOut", e.g. {"Ere": 1}.`);
+      return;
+    }
+    for (const [name, c] of Object.entries(n.satOut)) {
+      if (!names.has(name)) errs.push(`${at}: "${name}" isn't on the roster.`);
+      if (!Number.isInteger(c) || c < 1) errs.push(`${at}: ${name}'s sit-outs must be a whole number, 1 or more.`);
+    }
+  });
+  return errs;
+}
+
 export interface NightState {
   games: number;
   /** Games each player sat out. */

@@ -42,6 +42,13 @@ export interface MatchRequest {
   priority?: string[];
   /** Today's saved games so far: games each player sat out, and who sat out the last one. */
   history?: { satOut: Record<string, number>; lastOut: string[] };
+  /**
+   * Who sits out first, by name (see drawSitOrder). The sit-outs are taken
+   * from this order, keeping the rotation rules, before any teams are made;
+   * only then are the teams balanced. Shuffle keeps the same sit-outs. Without
+   * it, the sit-outs are searched to make the best games (not used by the app).
+   */
+  sitOrder?: string[];
 }
 
 export interface MatchGame {
@@ -140,6 +147,15 @@ const playingIn = (n: number, out: readonly number[]) => {
   const o = new Set(out);
   return Array.from({ length: n }, (_, i) => i).filter((i) => !o.has(i));
 };
+
+/** One schedule fixed in advance (sit-outs drawn before the teams): only the lineups are left to choose. */
+function fixedSchedule(players: MatchPlayer[], schedule: Schedule, owed: Set<number>): Search {
+  const n = players.length;
+  const balancer = new Balancer(toMatrix(players, owed));
+  const total = schedule.reduce((s, out) => s + balancer.best(playingIn(n, out)), 0);
+  const best: Visited = { schedule, total };
+  return { key: '', players, balancer, owed, balancers: new Map(), visited: new Map([[scheduleKey(schedule), best]]), best };
+}
 
 function searchSchedules(players: MatchPlayer[], games: number, rng: Rng, budgetMs: number, owed: Set<number>, start: RotationStart): Search {
   const n = players.length;
@@ -383,12 +399,27 @@ export function createMatchmaker() {
       if (i !== undefined) start.count[i] = c;
     }
     start.prev = (req.history?.lastOut ?? []).map((nm) => names.get(nm)).filter((i): i is number => i !== undefined);
-    const key = JSON.stringify([players, games, owedKey(startOwed), start]);
+    // The drawn sit-out order, as player indices (anyone missing goes last, in list order).
+    let order: number[] | null = null;
+    if (req.sitOrder) {
+      const seen = new Set<number>();
+      for (const nm of req.sitOrder) {
+        const i = names.get(nm);
+        if (i !== undefined) seen.add(i);
+      }
+      for (let i = 0; i < players.length; i++) seen.add(i);
+      order = [...seen];
+    }
+    const key = JSON.stringify([players, games, owedKey(startOwed), start, order]);
     const owedNames = (o: Set<number>) => [...o].map((i) => players[i].name).sort((a, b) => a.localeCompare(b));
 
     if (req.mode === 'make' || !last || last.key !== key) {
-      const rng = makeRng(req.mode === 'make' ? 1 : (req.seed ?? 1));
-      last = searchSchedules(players, games, rng, req.timeBudgetMs ?? SEARCH_TIME_MS, startOwed, start);
+      if (order) {
+        last = fixedSchedule(players, scheduleFromOrder(order, games, start), startOwed);
+      } else {
+        const rng = makeRng(req.mode === 'make' ? 1 : (req.seed ?? 1));
+        last = searchSchedules(players, games, rng, req.timeBudgetMs ?? SEARCH_TIME_MS, startOwed, start);
+      }
       last.key = key;
     }
     const s = last;
