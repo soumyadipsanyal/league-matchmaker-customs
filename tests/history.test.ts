@@ -104,4 +104,10 @@ describe('the engine and repeated off-roles', () => {
     // Earlier times in a different off-role don't push them out of this one.
     expect(flexRole({ Flex: { mid: 3 } })).toBe('top');
   });
+
+  it('lets a secondary role repeat', () => {
+    const withSecondary = ten.map((p) => (p.name === 'Flex' ? { ...p, secondary: ['top' as Role] } : p));
+    const g = createMatchmaker()({ players: toMatch(withSecondary), games: 1, mode: 'make', roleCounts: { Flex: { top: 3 } } }).games[0];
+    expect([...g.blue, ...g.red].find((p) => p.name === 'Flex')!.role).toBe('top');
+  });
 });

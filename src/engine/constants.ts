@@ -14,7 +14,8 @@ export const STEP_DROP_MAX = 0.3;
  *   4 × |blue total − red total| + 1.0 × biggest lane gap + 0.4 × average lane gap
  *   + for each player off their main role: offMain + steps × (steps off main)
  *   + offRoleAgain for each player off main who was also off main last game they played
- *   + sameOffRole × (times they've already been put in that same off-role, over the last few nights)
+ *   + sameOffRole × (times they've already been put in that same off-role, over the last few nights; secondary roles exempt)
+ *   + offMainRecent × (games they've been off main at all, secondary or off-role, over the last few nights)
  *   + 10 × unlisted-role placements
  *
  * Main roles are preferred over a little balance, and being off-role two games
@@ -29,6 +30,9 @@ export const WEIGHTS = {
   offRoleAgain: 8,
   // 4: in multi-week simulations, cut repeated off-roles from 41% to 12% of off-role games, with team gaps barely changed.
   sameOffRole: 4,
+  // 3: in multi-week simulations, players with secondary roles end up off main no more often than before
+  // secondaries existed (18.7% v 20.9%), and true off-roles repeat less (8% v 12%).
+  offMainRecent: 3,
   unlisted: 10,
 } as const;
 

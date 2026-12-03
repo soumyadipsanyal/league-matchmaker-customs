@@ -36,7 +36,7 @@ describe('password lock (AES-GCM, PBKDF2 key)', () => {
   it('splits a roster so only names, roles played, mains and one-trick champions stay in the clear', async () => {
     const { players, secret } = splitRoster(sample);
     expect(JSON.stringify(players)).not.toMatch(/rating|steps|"[0-9.]+"|:\s*[0-9]/);
-    expect(players[0]).toEqual({ name: 'Ann', roles: ['top', 'mid'], mains: ['mid'], ot: [{ champ: 'Some Champ', key: 'SomeChamp', role: 'mid' }] });
+    expect(players[0]).toEqual({ name: 'Ann', roles: ['top', 'mid'], mains: ['mid'], secondary: [], ot: [{ champ: 'Some Champ', key: 'SomeChamp', role: 'mid' }] });
     const box = await encryptJson(secret, 'pw', 1000);
     const merged = mergeRoster(players, await decryptJson<SecretRoster>(box, 'pw'));
     expect(merged[0]).toMatchObject({ rating: 7, steps: { mid: 0, top: 1 }, otRating: { SomeChamp: 8 } });
@@ -54,6 +54,16 @@ describe('password lock (AES-GCM, PBKDF2 key)', () => {
     expect(errs.join('\n')).toMatch(/unknown role "bot"/);
     expect(errs.join('\n')).toMatch(/Y.*needs 0 steps/);
     expect(errs.join('\n')).toMatch(/name is used twice/);
+    // Secondary roles must be listed non-main roles; exact role ratings must be for listed roles, 0 to 10.
+    const more = validateRoster([
+      { name: 'S', rating: 5, roles: { mid: 0, top: 1 }, secondary: ['top'], roleRatings: { top: 3 } },
+      { name: 'T', rating: 5, roles: { mid: 0, top: 1 }, secondary: ['mid', 'jg'], roleRatings: { jg: 3, top: 12 } },
+    ]).join('\n');
+    expect(more).not.toMatch(/\(S\)/);
+    expect(more).toMatch(/"mid" is a main role/);
+    expect(more).toMatch(/secondary role "jg" must also be in "roles"/);
+    expect(more).toMatch(/"roleRatings" has "jg", which isn't in "roles"/);
+    expect(more).toMatch(/the "top" rating must be a number from 0 to 10/);
   });
 });
 

@@ -9,6 +9,10 @@ export interface PrivateRosterEntry {
   rating: number;
   /** Role -> how many steps below main (0 = main). Empty = roles not set yet. */
   roles: Partial<Record<Role, number>>;
+  /** Secondary roles (from "roles", not mains): landing in one again and again is fine. Any other non-main role is an off-role. */
+  secondary?: Role[];
+  /** An exact rating for a role, instead of main × (1 − drop × steps). Steps still decide how much that role is preferred. */
+  roleRatings?: Partial<Record<Role, number>>;
   ot?: { champ: string; key: string; role: Role; rating: number }[];
 }
 
@@ -26,6 +30,8 @@ export interface PublicPlayer {
   roles: Role[];
   /** Main role(s). */
   mains: Role[];
+  /** Secondary role(s), in map order: landing in one again and again is fine. */
+  secondary?: Role[];
   ot: PublicOneTrick[];
 }
 
@@ -34,6 +40,8 @@ export interface SecretPlayer {
   name: string;
   rating: number;
   steps: Partial<Record<Role, number>>;
+  /** Exact ratings for some roles, if set. */
+  roleRatings?: Partial<Record<Role, number>>;
   ot: { key: string; rating: number }[];
 }
 
@@ -56,6 +64,8 @@ export interface LockedRosterFile {
 export interface Player extends PublicPlayer {
   rating: number;
   steps: Partial<Record<Role, number>>;
+  /** Exact ratings for some roles, if set. */
+  roleRatings?: Partial<Record<Role, number>>;
   /** One-trick key -> rating. */
   otRating: Record<string, number>;
 }
@@ -93,6 +103,25 @@ export function validateRoster(data: unknown): string[] {
       }
       const vals = Object.values(roles).filter((s): s is number => typeof s === 'number');
       if (vals.length > 0 && !vals.includes(0)) errs.push(`${who}: one role needs 0 steps (the main role).`);
+      if (e.secondary !== undefined) {
+        if (!Array.isArray(e.secondary)) errs.push(`${who}: "secondary" must be a list of roles, such as ["top"].`);
+        else
+          for (const r of e.secondary as unknown[]) {
+            if (!isRole(r)) errs.push(`${who}: unknown secondary role "${String(r)}". Use ${ROLES.join(', ')}.`);
+            else if (roles[r] === undefined) errs.push(`${who}: secondary role "${r}" must also be in "roles".`);
+            else if (roles[r] === 0) errs.push(`${who}: "${r}" is a main role, so it can't be secondary as well.`);
+          }
+      }
+      if (e.roleRatings !== undefined) {
+        if (!e.roleRatings || typeof e.roleRatings !== 'object' || Array.isArray(e.roleRatings)) {
+          errs.push(`${who}: "roleRatings" must be an object such as {"jg":3}.`);
+        } else
+          for (const [r, v] of Object.entries(e.roleRatings as Record<string, unknown>)) {
+            if (!isRole(r)) errs.push(`${who}: unknown role "${r}" in "roleRatings".`);
+            else if (roles[r] === undefined) errs.push(`${who}: "roleRatings" has "${r}", which isn't in "roles".`);
+            if (typeof v !== 'number' || !(v >= 0 && v <= 10)) errs.push(`${who}: the "${r}" rating must be a number from 0 to 10.`);
+          }
+      }
     }
     if (e.ot !== undefined) {
       if (!Array.isArray(e.ot)) errs.push(`${who}: "ot" must be a list.`);
@@ -116,6 +145,7 @@ export function splitRoster(entries: PrivateRosterEntry[]): { players: PublicPla
     name: e.name.trim(),
     roles: ROLES.filter((r) => e.roles[r] !== undefined),
     mains: ROLES.filter((r) => e.roles[r] === 0),
+    secondary: ROLES.filter((r) => (e.secondary ?? []).includes(r)),
     ot: (e.ot ?? []).map((o) => ({ champ: o.champ, key: o.key, role: o.role })),
   }));
   const secret: SecretRoster = {
@@ -124,6 +154,7 @@ export function splitRoster(entries: PrivateRosterEntry[]): { players: PublicPla
       name: e.name.trim(),
       rating: e.rating,
       steps: Object.fromEntries(ROLES.filter((r) => e.roles[r] !== undefined).map((r) => [r, e.roles[r]])),
+      ...(e.roleRatings && Object.keys(e.roleRatings).length ? { roleRatings: e.roleRatings } : {}),
       ot: (e.ot ?? []).map((o) => ({ key: o.key, rating: o.rating })),
     })),
   };
@@ -140,6 +171,7 @@ export function mergeRoster(pub: PublicPlayer[], secret: SecretRoster): Player[]
       ...p,
       rating: s.rating,
       steps: s.steps,
+      roleRatings: s.roleRatings ?? {},
       otRating: Object.fromEntries(s.ot.map((o) => [o.key, o.rating])),
     };
   });

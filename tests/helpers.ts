@@ -31,4 +31,7 @@ export function syntheticRoster(n: number, seed = 7): Player[] {
 }
 
 export const toMatch = (ps: Player[], drop = 0.15): MatchPlayer[] =>
-  ps.map((p) => ({ name: p.name, slots: slotsFor(p, new Set(), drop).map((s) => ({ value: s.value, steps: s.steps, unlisted: s.unlisted, champ: s.champ })) }));
+  ps.map((p) => ({
+    name: p.name,
+    slots: slotsFor(p, new Set(), drop).map((s) => ({ value: s.value, steps: s.steps, unlisted: s.unlisted, champ: s.champ, secondary: s.secondary })),
+  }));

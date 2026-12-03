@@ -97,6 +97,9 @@ async function main() {
     patterns.push({ what: `${p.name}'s ratings as JSON`, re: new RegExp(escapeRe(JSON.stringify(p))) });
     // Skip trivially short shapes like {} (a player with no roles yet), which match any empty object.
     if (Object.keys(p.steps).length > 0) patterns.push({ what: `${p.name}'s steps as JSON`, re: new RegExp(escapeRe(JSON.stringify(p.steps))) });
+    if (p.roleRatings && Object.keys(p.roleRatings).length > 0) {
+      patterns.push({ what: `${p.name}'s exact role ratings as JSON`, re: new RegExp(escapeRe(JSON.stringify(p.roleRatings))) });
+    }
   }
   patterns.push({ what: 'the decrypted roster', re: new RegExp(escapeRe(JSON.stringify(secret))) });
   if (fs.existsSync(PRIVATE_ROSTER)) {

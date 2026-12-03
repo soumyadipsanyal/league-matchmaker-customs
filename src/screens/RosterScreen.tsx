@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChampIcon, RoleIcon } from '../components/Icons.tsx';
-import { roleRating, roleSteps } from '../engine/rating.ts';
+import { baseRating, roleRating, roleSteps } from '../engine/rating.ts';
 import { fmt, stepsText } from '../lib/format.ts';
 import { ROLES, ROLE_NAME, ROLE_SHORT, type Role } from '../lib/roles.ts';
 import type { Player, PublicPlayer } from '../lib/roster.ts';
@@ -24,7 +24,7 @@ export function RosterScreen({ players, rated, drop }: Props) {
   const [sort, setSort] = useState<Sort>({ key: 'main', desc: true });
   const key = !unlocked && (sort.key === 'main' || sort.key === 'ot') ? { key: 'name' as SortKey, desc: false } : sort;
 
-  const ratingIn = (p: Player, r: Role): number | null => (p.steps[r] === undefined ? null : roleRating(p.rating, p.steps[r]!, drop));
+  const ratingIn = (p: Player, r: Role): number | null => (p.steps[r] === undefined ? null : baseRating(p, r, p.steps[r]!, false, drop));
   // Locked sort for a role: mains first, then players who play it, then the rest.
   const lockedRank = (p: PublicPlayer, r: Role) => (p.mains.includes(r) ? 2 : p.roles.includes(r) ? 1 : 0);
 
@@ -51,7 +51,8 @@ export function RosterScreen({ players, rated, drop }: Props) {
     p.ot.map((o) => {
       const full = rated?.get(p.name);
       const otR = full?.otRating[o.key];
-      const base = full ? roleRating(full.rating, roleSteps(full, o.role).steps, drop) : null;
+      const rs = full ? roleSteps(full, o.role) : null;
+      const base = full && rs ? baseRating(full, o.role, rs.steps, rs.unlisted, drop) : null;
       return (
         <span
           className="otb"
@@ -148,7 +149,11 @@ export function RosterScreen({ players, rated, drop }: Props) {
                           );
                         if (!full)
                           return (
-                            <td key={r} className={`num${isMain ? ' main' : ' plays'}`} title={`${p.name}: ${isMain ? 'main role' : 'plays this role'}`}>
+                            <td
+                              key={r}
+                              className={`num${isMain ? ' main' : ' plays'}`}
+                              title={`${p.name}: ${isMain ? 'main role' : p.secondary?.includes(r) ? 'secondary role' : 'plays this role'}`}
+                            >
                               {isMain ? 'Main' : <span className="dot" aria-label="Plays" />}
                             </td>
                           );
@@ -159,7 +164,7 @@ export function RosterScreen({ players, rated, drop }: Props) {
                             key={r}
                             className={`num${isMain ? ' main' : ''}`}
                             style={{ ['--h' as string]: `${Math.round(8 + v * 3.4)}%` }}
-                            title={`${p.name}, ${ROLE_NAME[r].toLowerCase()}: ${fmt(v)}, ${stepsText(st)}`}
+                            title={`${p.name}, ${ROLE_NAME[r].toLowerCase()}: ${fmt(v)}, ${stepsText(st)}${p.secondary?.includes(r) ? ', secondary role' : ''}`}
                           >
                             {fmt(v)}
                           </td>

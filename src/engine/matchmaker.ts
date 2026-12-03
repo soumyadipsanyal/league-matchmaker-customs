@@ -26,7 +26,8 @@ import { SEATS, freshStart, scheduleFromOrder, scheduleKey, sitOutsPerGame, type
 /** A player's numbers in each role (ROLES order), worked out on the main thread. */
 export interface MatchPlayer {
   name: string;
-  slots: { value: number; steps: number; unlisted: boolean; champ: string | null }[];
+  /** In ROLES order. `secondary`: one of their secondary roles, where repeats are fine. */
+  slots: { value: number; steps: number; unlisted: boolean; champ: string | null; secondary?: boolean }[];
 }
 
 export interface MatchRequest {
@@ -88,12 +89,16 @@ function toMatrix(players: MatchPlayer[], owed: ReadonlySet<number>, counts: Rol
   const n = players.length;
   const value = new Float64Array(n * 5);
   const penalty = new Float64Array(n * 5);
-  players.forEach((p, i) =>
+  players.forEach((p, i) => {
+    // Every recent game off main (secondary or off-role) makes being off main again a little dearer, so
+    // having secondary roles never makes someone the one who's always moved.
+    const recentOffMain = (counts[i] ?? []).reduce((a, b) => a + b, 0);
     p.slots.forEach((s, r) => {
       value[i * 5 + r] = s.value;
-      penalty[i * 5 + r] = rolePenalty(s, owed.has(i)) + (s.steps > 0 ? WEIGHTS.sameOffRole * (counts[i]?.[r] ?? 0) : 0);
-    }),
-  );
+      const off = s.steps > 0 ? WEIGHTS.offMainRecent * recentOffMain + (s.secondary ? 0 : WEIGHTS.sameOffRole * (counts[i]?.[r] ?? 0)) : 0;
+      penalty[i * 5 + r] = rolePenalty(s, owed.has(i)) + off;
+    });
+  });
   return { n, value, penalty };
 }
 

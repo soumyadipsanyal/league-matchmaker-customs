@@ -26,12 +26,14 @@ npm test           # unit tests
 The roster lives in `roster.private.json` (never committed). Each player looks like this (made-up example):
 
 ```json
-{"name":"Alex","rating":6,"roles":{"top":0,"jg":1,"sp":2},
+{"name":"Alex","rating":6,"roles":{"top":0,"jg":1,"sp":2},"secondary":["jg"],"roleRatings":{"sp":3.5},
  "ot":[{"champ":"Master Yi","key":"MasterYi","role":"jg","rating":7.5}]}
 ```
 
 - `rating`: out of 10, on their main role.
 - `roles`: role → steps below main (0 = main). Keys are `top`, `jg`, `mid`, `adc`, `sp`. Leave it as `{}` if their roles aren't known yet.
+- `secondary` (optional): their secondary roles, from `roles` but not a main. Every other role is an off-role. Secondary roles don't change ratings; they only mean landing in that role again and again is fine (see "How teams are made").
+- `roleRatings` (optional): an exact rating for a role instead of main × (1 − 15% × steps), e.g. `{"jg":3}`. Steps still decide how much that role is preferred. Encrypted like every rating.
 - `ot` (optional): one-tricks, with the champion's display name, its icon file key, the role and the rating on it.
 
 After editing, run:
@@ -147,13 +149,14 @@ In the players table, gold, silver and bronze stars mark the top three in each s
 
 ## How teams are made
 
-- A player's rating in a role is main × (1 − 15% × steps). The 15% is editable in Settings.
+- A player's rating in a role is main × (1 − 15% × steps), unless the roster sets an exact rating for that role (`roleRatings`). The 15% is editable in Settings.
+- Every role is a **main**, a **secondary** or an **off-role** (any role that isn't main or secondary). Ratings don't depend on which; it only matters for the next rule but one.
 - Unlisted roles are a last resort, rated one step below the player's lowest role and flagged. A player with no roles set counts one step below main anywhere, also flagged.
 - An allowed one-trick counts at its rating (or the role rating if higher) when the player lands in that role.
 - Each game scores `4 × team gap + biggest lane gap + 0.4 × average lane gap + off-role cost + 10 × unlisted roles` (bot lane counts as a duo), and the lowest wins. The off-role cost is `0.6 + 0.8 × steps off main` for each player not on their main role, so main roles are preferred over a little balance (on our roster about 8.5 of 10 players get their main role).
 - **Each player's own last game counts.** "Last game" means the last game *that player* was at, however many games they missed since: sat out game 3, missed game 4, back for game 5? They play game 5. Off-role in game 3, missed game 4, back for game 5? They're owed their main role in game 5. This looks back across nights too.
 - **Nobody off-role two games running:** anyone who was off their main role in the last game they played costs an extra 8 if they're off it again, so it only happens when there's no reasonable alternative. Games in one Make teams are filled in order; before that it uses saved games and earlier nights (tonight's saved games when **Use today's match record** is on), or the previous Make teams on this visit.
-- **Not the same off-role again and again:** every time a player has been put in a particular off-role over the last four nights (tonight included) makes that same off-role cost 4 more for them, so it moves to a different role or someone else when it reasonably can. Nights saved with the Save button count, and so do nights only typed in for Stats (e.g. 26 November, when Shafkat played ADC all three games). In simulated eight-week seasons this cut repeated off-roles from 41% to 12% of off-role games, with team totals still about 0.2 rating points apart.
+- **Not the same off-role again and again:** every time a player has been put in a particular off-role over the last four nights (tonight included) makes that same off-role cost 4 more for them, so it moves to a different role or someone else when it reasonably can. **Secondary roles are exempt:** landing in your secondary again and again is fine. So that this never makes players with secondary roles the ones who are always moved, every game someone spent off main recently, in a secondary or an off-role, makes being off main again cost 3 more. Nights saved with the Save button count, and so do nights only typed in for Stats (e.g. 26 November, when Shafkat played ADC all three games). In simulated eight-week seasons, players with secondary roles were off main 18.7% of the time (20.9% before secondaries), everyone else 14.2% (17.1%), true off-roles repeated a recent off-role in 8% of off-role games (12%; 41% before this rule), and team totals stayed about 0.25 rating points apart.
 - **Who sits out is decided first, before any teams are made**, never to make the games better. Whoever has sat out least on earlier nights goes first (saved games count by themselves; nights that weren't saved can be typed into `src/data/sitout-history.json`, e.g. week 1: Ere and Ridwan once each), and everyone level on that has an equal chance: a random draw. Within a night sit-outs rotate: nobody sits out twice before everyone has sat out once, and whoever sat out plays the next game.
 - Then each game's ten is balanced exactly, around those sit-outs. **Shuffle** keeps the same sit-outs and only changes the teams.
 - **Shuffle** picks another lineup within 0.5 of the best.

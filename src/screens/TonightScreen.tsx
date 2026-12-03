@@ -83,7 +83,7 @@ export function TonightScreen(props: Props) {
               <path d="M12 11v6M12 7.5v.5" />
             </svg>
             Only main roles are shown, but all players are considered for secondary roles as well. Main roles are preferred, nobody is
-            off-role two games running, and nobody keeps getting the same off-role.
+            off-role two games running, and nobody keeps getting the same off-role (a secondary role can repeat).
           </p>
           <div className="recordbar">
             <button type="button" className="btn ghost sm recbtn" aria-pressed={props.useRecord} onClick={props.onUseRecord}>
@@ -162,7 +162,12 @@ export function TonightScreen(props: Props) {
                     className="ptog"
                     aria-pressed={on}
                     onClick={() => props.onTogglePlayer(p.name)}
-                    title={notSet ? `${p.name}: roles not set` : `${p.name}: main ${p.mains.map((m) => ROLE_NAME[m].toLowerCase()).join(' and ')}`}
+                    title={
+                      notSet
+                        ? `${p.name}: roles not set`
+                        : `${p.name}: main ${p.mains.map((m) => ROLE_NAME[m].toLowerCase()).join(' and ')}` +
+                          (p.secondary?.length ? `, secondary ${p.secondary.map((m) => ROLE_NAME[m].toLowerCase()).join(' and ')}` : '')
+                    }
                   >
                     <span className="tick" aria-hidden="true">
                       <svg viewBox="0 0 24 24" className="gl">
