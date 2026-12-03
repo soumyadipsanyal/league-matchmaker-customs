@@ -47,6 +47,7 @@ export function buildMatchPlayers(
     const f = adjustFactor(adjust, name);
     return {
       name,
+      topPool: roster.get(name)!.topPool,
       slots: slotsFor(roster.get(name)!, allowed, drop).map((s) => {
         const a = adjustSlot(s, f);
         return { value: a.value, steps: a.steps, unlisted: a.unlisted, champ: a.champ, secondary: a.secondary };

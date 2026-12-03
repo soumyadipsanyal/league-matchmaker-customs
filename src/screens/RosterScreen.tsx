@@ -129,6 +129,11 @@ export function RosterScreen({ players, rated, drop }: Props) {
                   <tr key={p.name}>
                     <th scope="row">
                       {p.name}
+                      {p.topPool && (
+                        <span className="pooltag" title={`Top-lane pool ${p.topPool}: in top lane, only faces someone from the same pool`}>
+                          Top {p.topPool}
+                        </span>
+                      )}
                       {ots.length > 0 && <span className="ot-in">{ots}</span>}
                     </th>
                     {notSet ? (

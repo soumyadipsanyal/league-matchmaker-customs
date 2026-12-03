@@ -166,7 +166,8 @@ export function TonightScreen(props: Props) {
                       notSet
                         ? `${p.name}: roles not set`
                         : `${p.name}: main ${p.mains.map((m) => ROLE_NAME[m].toLowerCase()).join(' and ')}` +
-                          (p.secondary?.length ? `, secondary ${p.secondary.map((m) => ROLE_NAME[m].toLowerCase()).join(' and ')}` : '')
+                          (p.secondary?.length ? `, secondary ${p.secondary.map((m) => ROLE_NAME[m].toLowerCase()).join(' and ')}` : '') +
+                          (p.topPool ? `, top-lane pool ${p.topPool}` : '')
                     }
                   >
                     <span className="tick" aria-hidden="true">

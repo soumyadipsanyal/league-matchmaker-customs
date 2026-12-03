@@ -13,6 +13,8 @@ export interface PrivateRosterEntry {
   secondary?: Role[];
   /** An exact rating for a role, instead of main × (1 − drop × steps). Steps still decide how much that role is preferred. */
   roleRatings?: Partial<Record<Role, number>>;
+  /** Top-lane pool (1 or 2): in top lane they only face someone from the same pool. None = anyone. */
+  topPool?: number;
   ot?: { champ: string; key: string; role: Role; rating: number }[];
 }
 
@@ -32,6 +34,8 @@ export interface PublicPlayer {
   mains: Role[];
   /** Secondary role(s), in map order: landing in one again and again is fine. */
   secondary?: Role[];
+  /** Top-lane pool (1 or 2): in top lane they only face someone from the same pool. None = anyone. */
+  topPool?: number;
   ot: PublicOneTrick[];
 }
 
@@ -112,6 +116,7 @@ export function validateRoster(data: unknown): string[] {
             else if (roles[r] === 0) errs.push(`${who}: "${r}" is a main role, so it can't be secondary as well.`);
           }
       }
+      if (e.topPool !== undefined && e.topPool !== 1 && e.topPool !== 2) errs.push(`${who}: "topPool" must be 1 or 2.`);
       if (e.roleRatings !== undefined) {
         if (!e.roleRatings || typeof e.roleRatings !== 'object' || Array.isArray(e.roleRatings)) {
           errs.push(`${who}: "roleRatings" must be an object such as {"jg":3}.`);
@@ -146,6 +151,7 @@ export function splitRoster(entries: PrivateRosterEntry[]): { players: PublicPla
     roles: ROLES.filter((r) => e.roles[r] !== undefined),
     mains: ROLES.filter((r) => e.roles[r] === 0),
     secondary: ROLES.filter((r) => (e.secondary ?? []).includes(r)),
+    ...(e.topPool ? { topPool: e.topPool } : {}),
     ot: (e.ot ?? []).map((o) => ({ champ: o.champ, key: o.key, role: o.role })),
   }));
   const secret: SecretRoster = {

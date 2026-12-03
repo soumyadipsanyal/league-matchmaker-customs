@@ -26,6 +26,8 @@ import { SEATS, freshStart, scheduleFromOrder, scheduleKey, sitOutsPerGame, type
 /** A player's numbers in each role (ROLES order), worked out on the main thread. */
 export interface MatchPlayer {
   name: string;
+  /** Top-lane pool: the two top laners must share it (no pool = can face anyone). */
+  topPool?: number;
   /** In ROLES order. `secondary`: one of their secondary roles, where repeats are fine. */
   slots: { value: number; steps: number; unlisted: boolean; champ: string | null; secondary?: boolean }[];
 }
@@ -99,7 +101,7 @@ function toMatrix(players: MatchPlayer[], owed: ReadonlySet<number>, counts: Rol
       penalty[i * 5 + r] = rolePenalty(s, owed.has(i)) + off;
     });
   });
-  return { n, value, penalty };
+  return { n, value, penalty, topPool: Uint8Array.from(players.map((p) => p.topPool ?? 0)) };
 }
 
 const owedKey = (owed: ReadonlySet<number>) => [...owed].sort((a, b) => a - b).join(',');

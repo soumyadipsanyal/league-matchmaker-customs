@@ -7,6 +7,10 @@
  * 120 assignments are pre-sorted by their own fixed cost (steps off main and
  * unlisted roles), so the inner loops stop as soon as no remaining pair can
  * beat the best score found. Results are exact.
+ *
+ * Top lane: the two top laners must be in the same top-lane pool (anyone
+ * without a pool can face anyone). Lineups that break this are skipped, so it
+ * is a hard rule. With two pools any ten has two players who can face each other.
  */
 import { WEIGHTS } from './constants.ts';
 import { SEATS, TEAM_SIZE } from './rotation.ts';
@@ -19,6 +23,8 @@ export interface SlotMatrix {
   value: Float64Array;
   /** Cost of the placement for not being on the player's main role (see rolePenalty). */
   penalty: Float64Array;
+  /** Each player's top-lane pool (0 = none, can face anyone). */
+  topPool?: Uint8Array;
 }
 
 /** A lineup: blue[r] / red[r] = player index playing role r. */
@@ -38,6 +44,8 @@ interface TeamTable {
   mid: Float64Array;
   /** ADC + support. */
   bot: Float64Array;
+  /** Top-lane pool of whoever plays top (0 = none). */
+  topPool: Uint8Array;
   /** Index into the permutation list. */
   perm: Uint8Array;
 }
@@ -157,8 +165,10 @@ export class Balancer {
       jg: buf.subarray(360, 480),
       mid: buf.subarray(480, 600),
       bot: buf.subarray(600, 720),
+      topPool: new Uint8Array(PERM_COUNT),
       perm: new Uint8Array(PERM_COUNT),
     };
+    const pools = this.m.topPool;
     for (let i = 0; i < PERM_COUNT; i++) {
       const pi = order[i];
       const o = pi * 5;
@@ -168,6 +178,7 @@ export class Balancer {
       t.jg[i] = pv[WHO_HAS[o + 1] * 5 + 1];
       t.mid[i] = pv[WHO_HAS[o + 2] * 5 + 2];
       t.bot[i] = pv[WHO_HAS[o + 3] * 5 + 3] + pv[WHO_HAS[o + 4] * 5 + 4];
+      t.topPool[i] = pools ? pools[players[WHO_HAS[o]]] : 0;
       t.perm[i] = pi;
     }
     this.teams.set(key, t);
@@ -225,6 +236,7 @@ export class Balancer {
       const bJg = b.jg;
       const bMid = b.mid;
       const bBot = b.bot;
+      const bPool = b.topPool;
       const bMin = bOwn[0];
       for (let i = 0; i < PERM_COUNT; i++) {
         const oa = aOwn[i];
@@ -234,9 +246,12 @@ export class Balancer {
         const jgA = a.jg[i];
         const midA = a.mid[i];
         const botA = a.bot[i];
+        const poolA = a.topPool[i];
         for (let j = 0; j < PERM_COUNT; j++) {
           const own = oa + bOwn[j];
           if (own > bound) break;
+          // Top laners from different top-lane pools never face each other.
+          if (poolA !== 0 && bPool[j] !== 0 && bPool[j] !== poolA) continue;
           let sc = own + W_GAP * Math.abs(tA - bTotal[j]);
           if (sc > bound) continue;
           const g1 = Math.abs(topA - bTop[j]);
