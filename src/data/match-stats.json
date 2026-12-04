@@ -73,6 +73,57 @@
           }
         }
       ]
+    },
+    {
+      "date": "2026-12-03",
+      "games": [
+        {
+          "game": 1,
+          "duration": "32:47",
+          "winner": "blue",
+          "blue": [
+            { "player": "Azwad", "champ": "Renekton", "role": "top", "k": 13, "d": 8, "a": 2, "cs": 252, "gold": 15945, "dmg": 42609, "vision": 28, "turrets": 10410, "taken": 38434, "multi": 1, "firstBlood": false },
+            { "player": "Darky", "champ": "Wukong", "role": "jg", "k": 7, "d": 3, "a": 9, "cs": 260, "gold": 14964, "dmg": 28201, "vision": 35, "turrets": 750, "taken": 32781, "multi": 2, "firstBlood": false },
+            { "player": "Envy", "champ": "Sylas", "role": "mid", "k": 8, "d": 5, "a": 7, "cs": 238, "gold": 14839, "dmg": 30739, "vision": 24, "turrets": 10137, "taken": 44026, "multi": 1, "firstBlood": false },
+            { "player": "Siv", "champ": "Aphelios", "role": "adc", "k": 5, "d": 3, "a": 2, "cs": 262, "gold": 14212, "dmg": 19173, "vision": 24, "turrets": 20379, "taken": 10916, "multi": 1, "firstBlood": false },
+            { "player": "Shabab", "champ": "Leona", "role": "sp", "k": 1, "d": 4, "a": 7, "cs": 30, "gold": 8548, "dmg": 7226, "vision": 104, "turrets": 1087, "taken": 16125, "multi": 1, "firstBlood": false }
+          ],
+          "red": [
+            { "player": "Faiyaz", "champ": "Cho'Gath", "role": "top", "k": 7, "d": 9, "a": 4, "cs": 165, "gold": 11423, "dmg": 24006, "vision": 32, "turrets": 9308, "taken": 41228, "multi": 2, "firstBlood": false },
+            { "player": "Shafkat", "champ": "Master Yi", "role": "jg", "k": 10, "d": 8, "a": 6, "cs": 191, "gold": 15206, "dmg": 30394, "vision": 29, "turrets": 0, "taken": 34907, "multi": 1, "firstBlood": false },
+            { "player": "Ridwan", "champ": "Malzahar", "role": "mid", "k": 0, "d": 8, "a": 8, "cs": 234, "gold": 10662, "dmg": 25852, "vision": 14, "turrets": 6194, "taken": 25272, "multi": 0, "firstBlood": false },
+            { "player": "Swoad", "champ": "Xayah", "role": "adc", "k": 3, "d": 3, "a": 8, "cs": 297, "gold": 15546, "dmg": 17081, "vision": 35, "turrets": 2680, "taken": 21955, "multi": 1, "firstBlood": true },
+            { "player": "Alif", "champ": "Swain", "role": "sp", "k": 3, "d": 6, "a": 6, "cs": 41, "gold": 9803, "dmg": 14538, "vision": 58, "turrets": 370, "taken": 27689, "multi": 1, "firstBlood": false }
+          ],
+          "objectives": {
+            "blue": { "towers": 10, "inhibitors": 2, "barons": 0, "dragons": 4, "elders": 0, "heralds": 0, "grubs": 0 },
+            "red": { "towers": 3, "inhibitors": 0, "barons": 1, "dragons": 1, "elders": 0, "heralds": 1, "grubs": 3 }
+          }
+        },
+        {
+          "game": 2,
+          "duration": "30:01",
+          "winner": "red",
+          "blue": [
+            { "player": "Shabab", "champ": "Urgot", "role": "top", "k": 4, "d": 4, "a": 2, "cs": 196, "gold": 10112, "dmg": 12596, "vision": 21, "turrets": 1618, "taken": 25072, "multi": 1, "firstBlood": false },
+            { "player": "Darky", "champ": "Lillia", "role": "jg", "k": 4, "d": 6, "a": 3, "cs": 204, "gold": 11964, "dmg": 14357, "vision": 21, "turrets": 203, "taken": 35142, "multi": 1, "firstBlood": false },
+            { "player": "Ridwan", "champ": "Ahri", "role": "mid", "k": 3, "d": 7, "a": 1, "cs": 217, "gold": 10663, "dmg": 7813, "vision": 18, "turrets": 3795, "taken": 24796, "multi": 1, "firstBlood": false },
+            { "player": "Swoad", "champ": "Ezreal", "role": "adc", "k": 0, "d": 4, "a": 3, "cs": 242, "gold": 11221, "dmg": 15798, "vision": 14, "turrets": 6651, "taken": 15123, "multi": 0, "firstBlood": false },
+            { "player": "Alif", "champ": "Swain", "role": "sp", "k": 0, "d": 9, "a": 5, "cs": 39, "gold": 7486, "dmg": 8125, "vision": 61, "turrets": 1477, "taken": 24814, "multi": 0, "firstBlood": false }
+          ],
+          "red": [
+            { "player": "Hiroshi", "champ": "Olaf", "role": "top", "k": 1, "d": 1, "a": 4, "cs": 167, "gold": 9659, "dmg": 8479, "vision": 12, "turrets": 5136, "taken": 15827, "multi": 1, "firstBlood": false },
+            { "player": "Azwad", "champ": "Wukong", "role": "jg", "k": 3, "d": 4, "a": 12, "cs": 197, "gold": 12608, "dmg": 16608, "vision": 15, "turrets": 6315, "taken": 31005, "multi": 1, "firstBlood": false },
+            { "player": "Envy", "champ": "Hwei", "role": "mid", "k": 14, "d": 3, "a": 4, "cs": 244, "gold": 15301, "dmg": 44108, "vision": 23, "turrets": 14118, "taken": 12932, "multi": 3, "firstBlood": false },
+            { "player": "Farsh", "champ": "Caitlyn", "role": "adc", "k": 12, "d": 1, "a": 6, "cs": 282, "gold": 16456, "dmg": 21983, "vision": 22, "turrets": 14012, "taken": 10557, "multi": 1, "firstBlood": true },
+            { "player": "Siv", "champ": "Rell", "role": "sp", "k": 0, "d": 2, "a": 19, "cs": 26, "gold": 8715, "dmg": 6877, "vision": 93, "turrets": 659, "taken": 14799, "multi": 0, "firstBlood": false }
+          ],
+          "objectives": {
+            "blue": { "towers": 2, "inhibitors": 0, "barons": 0, "dragons": 0, "elders": 0, "heralds": 0, "grubs": 3 },
+            "red": { "towers": 10, "inhibitors": 2, "barons": 1, "dragons": 4, "elders": 0, "heralds": 1, "grubs": 0 }
+          }
+        }
+      ]
     }
   ]
 }
