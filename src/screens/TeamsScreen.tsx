@@ -27,6 +27,8 @@ interface Props {
   organiser: boolean;
   /** If the game on screen is already in today's record, its number there (else 0). */
   savedAs: number;
+  /** The number the game on screen would get if saved now: tonight's saved games + 1. */
+  nextSave: number;
   saveStatus: SaveStatus | null;
   onSave: () => void;
 }
@@ -55,7 +57,7 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export function TeamsScreen({ teams, pub, rated, drop, gameIndex, onGame, onShuffle, busy, notice, organiser, savedAs, saveStatus, onSave }: Props) {
+export function TeamsScreen({ teams, pub, rated, drop, gameIndex, onGame, onShuffle, busy, notice, organiser, savedAs, nextSave, saveStatus, onSave }: Props) {
   const [copied, setCopied] = useState<'' | 'ok' | 'fail'>('');
   const game = teams?.games[Math.min(gameIndex, teams.games.length - 1)] ?? null;
   const view = game && rated ? gameView(game, rated, drop, teams?.adjust) : null;
@@ -120,7 +122,7 @@ export function TeamsScreen({ teams, pub, rated, drop, gameIndex, onGame, onShuf
                       disabled={savedAs > 0 || saveStatus?.state === 'saving'}
                       title="Add this game to today's match history"
                     >
-                      {saveStatus?.state === 'saving' ? 'Saving…' : savedAs > 0 ? `Saved as game ${savedAs}` : `Save game ${gameIndex + 1}`}
+                      {saveStatus?.state === 'saving' ? 'Saving…' : savedAs > 0 ? `Saved as game ${savedAs}` : `Save as game ${nextSave}`}
                     </button>
                   )}
                 </div>

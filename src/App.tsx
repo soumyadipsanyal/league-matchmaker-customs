@@ -491,6 +491,8 @@ export function App() {
             notice={notice}
             organiser={Boolean(organiser)}
             savedAs={savedAs}
+            // Numbered by tonight's record, not by the game tabs of this Make teams.
+            nextSave={todaysGames.length + 1}
             saveStatus={saveStatus && shownGame && saveStatus.key === recordKey(toRecordGame(shownGame)) ? saveStatus : null}
             onSave={saveShown}
           />
