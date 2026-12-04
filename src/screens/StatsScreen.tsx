@@ -379,6 +379,17 @@ export function StatsScreen() {
                 </p>
               )}
             </div>
+            {view === 'players' && data.players.length > 0 && (
+              <p className="note starnote">
+                <span className="stars" aria-hidden="true">
+                  <Star medal={1} />
+                  <Star medal={2} />
+                  <Star medal={3} />
+                </span>
+                Gold, silver and bronze stars only go to players with {minGamesForStars(role)} or more games
+                {role === 'all' ? '.' : ` at ${roleName}.`}
+              </p>
+            )}
             {view === 'players' && data.players.length === 0 ? (
               <p className="note">Nobody has played {roleName} in these games yet.</p>
             ) : view === 'champs' && data.champs.length === 0 ? (

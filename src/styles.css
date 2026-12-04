@@ -1876,6 +1876,19 @@ img.dgl {
 .rolenote {
   margin: 0;
 }
+.starnote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.starnote .stars {
+  display: inline-flex;
+  gap: 2px;
+}
+.starnote .star {
+  margin: 0;
+}
 @media (max-width: 600px) {
   .roletabs .rtname {
     display: none;
