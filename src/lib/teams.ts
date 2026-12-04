@@ -5,6 +5,7 @@ import { scoreLineup, type GameNumbers } from '../engine/score.ts';
 import type { Placement } from '../engine/lineup.ts';
 import { andList, plural } from './format.ts';
 import { adjustFactor, adjustSlot, cleanAdjustments, type Adjustments } from './adjust.ts';
+import { cleanLocks, type RoleLocks } from './locks.ts';
 
 export type { Placement };
 
@@ -33,6 +34,8 @@ export interface Teams {
   sitOrder?: string[];
   /** How often each player had already been put in each off-role when the teams were made. */
   roleCounts?: Record<string, Partial<Record<Role, number>>>;
+  /** Requested roles the teams were made with, so Shuffle keeps them. */
+  locks?: RoleLocks;
   /** Bumped on every make/shuffle, to replay the board animation. */
   seq: number;
 }
@@ -122,6 +125,7 @@ export function validTeams(x: unknown, names: Set<string>): Teams | null {
     history: cleanHistory(t.history, names),
     sitOrder: Array.isArray(t.sitOrder) ? t.sitOrder.filter((n) => typeof n === 'string' && t.players.includes(n)) : undefined,
     roleCounts: cleanRoleCounts(t.roleCounts, names),
+    locks: cleanLocks(t.locks, names, t.players),
     seq: 0,
   };
 }

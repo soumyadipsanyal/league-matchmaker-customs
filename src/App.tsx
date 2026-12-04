@@ -13,6 +13,7 @@ import { DEFAULT_STEP_DROP, STEP_DROP_MAX, STEP_DROP_MIN } from './engine/consta
 import { lineupKey } from './engine/lineup.ts';
 import { drawSitOrder, sitOrderFromGames } from './engine/rotation.ts';
 import { buildMatchPlayers, cleanAdjustments, type Adjustments } from './lib/adjust.ts';
+import { cleanLocks, type RoleLocks } from './lib/locks.ts';
 import { backgroundFiles } from './lib/assets.ts';
 import { markNightDone, readRecords, saveGame, SaveError, type SaveTarget } from './lib/github.ts';
 import { nightLabel } from './lib/history.ts';
@@ -82,6 +83,8 @@ interface SavedSelection {
   games: number;
   /** Tonight's adjustments: percentage lower, by player. */
   adjust?: Adjustments;
+  /** Tonight's requested roles, by player. */
+  locks?: RoleLocks;
   /** "Use today's match record" is pressed in. */
   useRecord?: boolean;
 }
@@ -98,6 +101,7 @@ function initialSelection() {
     ots: new Set((s?.ots ?? []).filter((id) => OT_IDS.has(id))),
     games: s && [1, 2, 3].includes(s.games) ? s.games : 3,
     adjust: cleanAdjustments(s?.adjust, NAMES),
+    locks: cleanLocks(s?.locks, NAMES),
     useRecord: s?.useRecord === true,
   };
 }
@@ -145,6 +149,7 @@ export function App() {
   const [ots, setOts] = useState<Set<string>>(sel.ots);
   const [games, setGames] = useState<number>(sel.games);
   const [adjust, setAdjust] = useState<Adjustments>(sel.adjust);
+  const [locks, setLocks] = useState<RoleLocks>(sel.locks);
   const [useRecord, setUseRecord] = useState<boolean>(sel.useRecord);
   // Who was off their main role in the last game of teams made on this visit.
   // Kept in memory only, so a refresh starts afresh.
@@ -188,8 +193,8 @@ export function App() {
   }, []);
 
   useEffect(
-    () => save('selection', { players: [...selected], ots: [...ots], games, adjust, useRecord } satisfies SavedSelection),
-    [selected, ots, games, adjust, useRecord],
+    () => save('selection', { players: [...selected], ots: [...ots], games, adjust, locks, useRecord } satisfies SavedSelection),
+    [selected, ots, games, adjust, locks, useRecord],
   );
   useEffect(() => save('settings', { drop, background } satisfies SavedSettings), [drop, background]);
   useEffect(() => save('records-cache', recordsCache), [recordsCache]);
@@ -208,6 +213,7 @@ export function App() {
               history: teams.history,
               sitOrder: teams.sitOrder,
               roleCounts: teams.roleCounts,
+              locks: teams.locks,
             }
           : null,
       ),
@@ -281,6 +287,8 @@ export function App() {
     if (names.length < 10) return;
     const allowed = new Set([...ots].filter((id) => selected.has(playerOf(id))));
     const tonight = cleanAdjustments(adjust, NAMES, names);
+    // Requested roles, for whoever is in tonight.
+    const tonightLocks = cleanLocks(locks, NAMES, names);
     setBusy('make');
     setMakeError('');
     try {
@@ -316,6 +324,7 @@ export function App() {
         history,
         sitOrder,
         roleCounts,
+        locks: tonightLocks,
       });
       setTeams((t) => ({
         games: res.games.map((g) => ({ blue: g.blue, red: g.red, out: g.out })),
@@ -326,6 +335,7 @@ export function App() {
         history,
         sitOrder,
         roleCounts,
+        locks: tonightLocks,
         seq: (t?.seq ?? 0) + 1,
       }));
       setOwed(res.owed);
@@ -359,6 +369,8 @@ export function App() {
         // Same sit-outs as when the teams were made: Shuffle only changes the teams.
         sitOrder: teams.sitOrder ?? sitOrderFromGames(teams.players, teams.games.map((g) => g.out)),
         roleCounts: teams.roleCounts,
+        // Requested roles stay as they were.
+        locks: teams.locks,
       });
       if (!res.changed) {
         setNotice('No other lineup is close enough to the fairest one, so these teams stay.');
@@ -472,6 +484,16 @@ export function App() {
             finished={finished ? { label: nightLabel(finished.date), statsUp: STATS_NIGHTS.has(finished.date) } : null}
             onAdjust={(name, pct) => setAdjust((a) => cleanAdjustments({ ...a, [name]: pct }, NAMES))}
             onResetAdjust={() => setAdjust({})}
+            locks={locks}
+            onLock={(name, role) => setLocks((l) => cleanLocks({ ...l, [name]: role }, NAMES))}
+            onUnlockRole={(name) =>
+              setLocks((l) => {
+                const next = { ...l };
+                delete next[name];
+                return next;
+              })
+            }
+            onClearLocks={() => setLocks({})}
             onMake={make}
           />
         )}

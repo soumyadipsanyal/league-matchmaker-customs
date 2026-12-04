@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ADJUST_MAX, ADJUST_STEP, type Adjustments } from '../lib/adjust.ts';
 import { andList, fmt, plural } from '../lib/format.ts';
-import { ROLE_NAME } from '../lib/roles.ts';
+import { fullRoles, type RoleLocks } from '../lib/locks.ts';
+import { ROLES, ROLE_NAME, roleWord, type Role } from '../lib/roles.ts';
 import { otId, type Player, type PublicPlayer } from '../lib/roster.ts';
 import { ChampIcon, RoleIcon } from '../components/Icons.tsx';
 
@@ -37,15 +38,34 @@ interface Props {
   finished: { label: string; statsUp: boolean } | null;
   onAdjust: (name: string, pct: number) => void;
   onResetAdjust: () => void;
+  /** Tonight's requested roles, by player. */
+  locks: RoleLocks;
+  onLock: (name: string, role: Role) => void;
+  onUnlockRole: (name: string) => void;
+  onClearLocks: () => void;
   onMake: () => void;
 }
 
 export function TonightScreen(props: Props) {
   const { players, rated, selected, ots, games, busy, adjust } = props;
   const [adjOpen, setAdjOpen] = useState(false);
+  const [lockOpen, setLockOpen] = useState(false);
+  const [lockName, setLockName] = useState('');
+  const [lockRole, setLockRole] = useState<Role | ''>('');
+  const locks = props.locks;
   const inTonight = players.filter((p) => selected.has(p.name));
   const adjusted = inTonight.filter((p) => (adjust[p.name] ?? 0) > 0);
   const firstInLine = inTonight.filter((p) => props.owed.includes(p.name)).map((p) => p.name);
+  // Requests for players who are in tonight (anyone deselected keeps theirs, but it isn't used).
+  const requested = inTonight.filter((p) => locks[p.name]).map((p) => [p.name, locks[p.name]] as const);
+  const canRequest = inTonight.filter((p) => !locks[p.name]);
+  const full = fullRoles(Object.fromEntries(requested));
+  const addLock = () => {
+    if (!lockName || !lockRole) return;
+    props.onLock(lockName, lockRole);
+    setLockName('');
+    setLockRole('');
+  };
   const count = players.filter((p) => selected.has(p.name)).length;
   const short = Math.max(0, 10 - count);
   const allowedCount = players.reduce((n, p) => n + (selected.has(p.name) ? p.ot.filter((o) => ots.has(otId(p.name, o.key))).length : 0), 0);
@@ -195,6 +215,11 @@ export function TonightScreen(props: Props) {
                         −{adjust[p.name]}%
                       </span>
                     )}
+                    {on && locks[p.name] && (
+                      <span className="adjtag locktag" title={`Plays ${roleWord(locks[p.name])} tonight (requested)`}>
+                        {ROLE_NAME[locks[p.name]]}
+                      </span>
+                    )}
                     {r && <span className="prate">{fmt(r.rating)}</span>}
                   </button>
                   {p.ot.map((o) => {
@@ -273,6 +298,75 @@ export function TonightScreen(props: Props) {
                 {adjusted.length > 0 && (
                   <button type="button" className="btn ghost sm" onClick={props.onResetAdjust}>
                     Reset everyone to normal
+                  </button>
+                )}
+              </div>
+            )}
+          </details>
+          <details className="night adjust" open={lockOpen} onToggle={(e) => setLockOpen(e.currentTarget.open)}>
+            <summary>
+              <span className="nt">Request a role</span>
+              <span className="nmeta">{requested.length ? plural(requested.length, 'request') : 'No requests'}</span>
+              <svg className="gl chev" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            {lockOpen && (
+              <div className="nbody">
+                <p className="note">
+                  Someone wants a particular role? Pick them and the role. Who sits out is still drawn first; then they play that role in every
+                  game they're in, ahead of every other rule, and the teams are balanced around them. Up to two players per role, one on each team.
+                </p>
+                {inTonight.length === 0 ? (
+                  <p className="note">Select who's playing first.</p>
+                ) : (
+                  <div className="lockrow">
+                    <label className="pick">
+                      <span>Player</span>
+                      <select value={lockName} onChange={(e) => setLockName(e.target.value)}>
+                        <option value="">Choose…</option>
+                        {canRequest.map((p) => (
+                          <option key={p.name} value={p.name}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="pick">
+                      <span>Role</span>
+                      <select value={lockRole} onChange={(e) => setLockRole(e.target.value as Role | '')}>
+                        <option value="">Choose…</option>
+                        {ROLES.map((r) => (
+                          <option key={r} value={r} disabled={full.has(r)}>
+                            {ROLE_NAME[r]}
+                            {full.has(r) ? ' (two already)' : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button type="button" className="btn sm" disabled={!lockName || !lockRole || full.has(lockRole as Role)} onClick={addLock}>
+                      Add
+                    </button>
+                  </div>
+                )}
+                {requested.length > 0 && (
+                  <ul className="locklist">
+                    {requested.map(([name, role]) => (
+                      <li key={name}>
+                        <RoleIcon role={role} title="" />
+                        <span>
+                          <b>{name}</b> plays {roleWord(role)}
+                        </span>
+                        <button type="button" className="btn ghost sm" onClick={() => props.onUnlockRole(name)} aria-label={`Remove ${name}'s request`}>
+                          Remove
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {requested.length > 1 && (
+                  <button type="button" className="btn ghost sm" onClick={props.onClearLocks}>
+                    Clear all requests
                   </button>
                 )}
               </div>

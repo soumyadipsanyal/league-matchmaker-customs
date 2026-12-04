@@ -11,6 +11,10 @@
  * Top lane: the two top laners must be in the same top-lane pool (anyone
  * without a pool can face anyone). Lineups that break this are skipped, so it
  * is a hard rule. With two pools any ten has two players who can face each other.
+ *
+ * Requested roles: a player can be locked into a role for the night. Every
+ * lineup that puts them anywhere else is out, ahead of every other rule; if a
+ * request makes the top-lane pools impossible for a ten, the pools give way.
  */
 import { WEIGHTS } from './constants.ts';
 import { SEATS, TEAM_SIZE } from './rotation.ts';
@@ -25,7 +29,12 @@ export interface SlotMatrix {
   penalty: Float64Array;
   /** Each player's top-lane pool (0 = none, can face anyone). */
   topPool?: Uint8Array;
+  /** The role each player must play (role index), or -1: tonight's requested roles. */
+  lock?: Int8Array;
 }
+
+/** Added to a five's own cost when it puts a requested player in another role: never chosen while a valid lineup exists. */
+const LOCK_BROKEN = 1e6;
 
 /** A lineup: blue[r] / red[r] = player index playing role r. */
 export interface Lineup {
@@ -130,6 +139,7 @@ export class Balancer {
     }
     let integral = true;
     let maxKey = 0;
+    const locks = this.m.lock;
     for (let pi = 0; pi < PERM_COUNT; pi++) {
       let tot = 0;
       let own = 0;
@@ -138,6 +148,15 @@ export class Balancer {
         const x = k * 5 + ROLE_OF[o + k];
         tot += pv[x];
         own += pp[x];
+      }
+      if (locks) {
+        for (let k = 0; k < TEAM_SIZE; k++) {
+          const want = locks[players[k]];
+          if (want >= 0 && ROLE_OF[o + k] !== want) {
+            own += LOCK_BROKEN;
+            break;
+          }
+        }
       }
       rawOwn[pi] = own;
       rawTotal[pi] = tot;
@@ -199,6 +218,20 @@ export class Balancer {
    * lineup within `tolerance` of the best (up to `limit`), best first.
    */
   search(ten: readonly number[], tolerance = 0, limit = 1, cutoff = Infinity): Lineup[] {
+    const pooled = this.searchWith(ten, tolerance, limit, cutoff, true);
+    // A requested role can make the top-lane pools impossible (say, a pool 2 player asks for top among
+    // pool 1 players): then the best that keeps the pools breaks a request, or there's nothing at all.
+    // The request wins, so try again without the pools.
+    if (this.poolsCanBlock() && (pooled.length === 0 || pooled[0].score >= LOCK_BROKEN)) return this.searchWith(ten, tolerance, limit, cutoff, false);
+    return pooled;
+  }
+
+  /** Only requested roles can leave a ten with no lineup that keeps the pools. */
+  private poolsCanBlock(): boolean {
+    return this.m.topPool !== undefined && this.m.lock !== undefined;
+  }
+
+  private searchWith(ten: readonly number[], tolerance: number, limit: number, cutoff: number, usePools: boolean): Lineup[] {
     if (ten.length !== SEATS) throw new Error(`Need exactly ${SEATS} players, got ${ten.length}.`);
     const t = [...ten].sort((x, y) => x - y);
     const collect = tolerance > 0;
@@ -251,7 +284,7 @@ export class Balancer {
           const own = oa + bOwn[j];
           if (own > bound) break;
           // Top laners from different top-lane pools never face each other.
-          if (poolA !== 0 && bPool[j] !== 0 && bPool[j] !== poolA) continue;
+          if (usePools && poolA !== 0 && bPool[j] !== 0 && bPool[j] !== poolA) continue;
           let sc = own + W_GAP * Math.abs(tA - bTotal[j]);
           if (sc > bound) continue;
           const g1 = Math.abs(topA - bTop[j]);
@@ -285,7 +318,11 @@ export class Balancer {
     }
 
     const key = maskOf(t);
-    if (best < Infinity || cutoff === Infinity) {
+    // Nothing found while keeping the pools, with requests in play: search() tries again, so don't remember a miss.
+    const retrying = usePools && this.poolsCanBlock() && best >= LOCK_BROKEN;
+    if (retrying) {
+      // (no memo)
+    } else if (best < Infinity || cutoff === Infinity) {
       if (!this.bests.has(key)) {
         this.bests.set(key, best);
         this.solved++;

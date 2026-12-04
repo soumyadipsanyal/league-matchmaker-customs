@@ -26,4 +26,7 @@ export const ROLE_FILE: Record<Role, string> = {
   sp: 'support',
 };
 
+/** A role's name for use mid-sentence: "jungle", "support", but "ADC". */
+export const roleWord = (r: Role): string => (r === 'adc' ? 'ADC' : ROLE_NAME[r].toLowerCase());
+
 export const isRole = (x: unknown): x is Role => typeof x === 'string' && (ROLES as readonly string[]).includes(x);

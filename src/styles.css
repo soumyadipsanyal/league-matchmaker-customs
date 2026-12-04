@@ -1689,6 +1689,35 @@ img.dgl {
 .recbtn[aria-pressed='true'] .tick .gl {
   opacity: 1;
 }
+/* Request a role */
+.lockrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 4px 0 12px;
+}
+.locklist {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.locklist li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.locklist .gl {
+  width: 18px;
+  height: 18px;
+}
+.adjtag.locktag {
+  background: rgba(10, 200, 185, 0.16);
+  color: var(--teal);
+}
 /* "All matches done": gold rather than teal once pressed */
 .donebtn[aria-pressed='true'] {
   background: var(--sand);

@@ -162,6 +162,7 @@ In the players table, gold, silver and bronze stars mark the top three in each s
 - **Who sits out is decided first, before any teams are made**, never to make the games better. Whoever has sat out least on earlier nights goes first (saved games count by themselves; nights that weren't saved can be typed into `src/data/sitout-history.json`, e.g. week 1: Ere and Ridwan once each), and everyone level on that has an equal chance: a random draw. Within a night sit-outs rotate: nobody sits out twice before everyone has sat out once, and whoever sat out plays the next game.
 - Then each game's ten is balanced exactly, around those sit-outs. **Shuffle** keeps the same sit-outs and only changes the teams.
 - **Shuffle** picks another lineup within 0.5 of the best.
+- **Request a role** (under Adjust for tonight): pick a player and the role they want, e.g. Envy wants ADC. Who sits out is still drawn first; then they play that role in every game they're in, ahead of every other rule (even the top-lane pools give way if they must), and the teams are balanced around them with all the usual rules. Up to two players per role, one on each team. Shuffle keeps the requests; remove them when they're done.
 - **Adjust for tonight** (under the player list) lowers a player's overall skill by up to 50% for tonight's teams only, e.g. if someone's ill or on a borrowed laptop. Every role and one-trick drops by that much; saved ratings don't change. The teams remember the adjustments they were made with, and a small "−20%" tag shows next to that player.
 
 ---

@@ -28,6 +28,8 @@ export interface MatchPlayer {
   name: string;
   /** Top-lane pool: the two top laners must share it (no pool = can face anyone). */
   topPool?: number;
+  /** A role requested for tonight: they play it in every game they're in, ahead of every other rule. */
+  locked?: Role;
   /** In ROLES order. `secondary`: one of their secondary roles, where repeats are fine. */
   slots: { value: number; steps: number; unlisted: boolean; champ: string | null; secondary?: boolean }[];
 }
@@ -59,6 +61,12 @@ export interface MatchRequest {
    * Games made now count too, game by game.
    */
   roleCounts?: Record<string, Partial<Record<Role, number>>>;
+  /**
+   * Requested roles, by name. Sit-outs are still decided first; then anyone
+   * with a request is put in that role in every game they play, ahead of every
+   * other rule, and the teams are balanced around them. At most two per role.
+   */
+  locks?: Record<string, Role>;
 }
 
 export interface MatchGame {
@@ -101,7 +109,13 @@ function toMatrix(players: MatchPlayer[], owed: ReadonlySet<number>, counts: Rol
       penalty[i * 5 + r] = rolePenalty(s, owed.has(i)) + off;
     });
   });
-  return { n, value, penalty, topPool: Uint8Array.from(players.map((p) => p.topPool ?? 0)) };
+  return {
+    n,
+    value,
+    penalty,
+    topPool: Uint8Array.from(players.map((p) => p.topPool ?? 0)),
+    lock: players.some((p) => p.locked) ? Int8Array.from(players.map((p) => (p.locked ? ROLES.indexOf(p.locked) : -1))) : undefined,
+  };
 }
 
 const owedKey = (owed: ReadonlySet<number>) => [...owed].sort((a, b) => a - b).join(',');
@@ -421,7 +435,9 @@ export function createMatchmaker() {
 
   return function run(req: MatchRequest): MatchResult {
     const t0 = now();
-    const { players, games } = req;
+    const { games } = req;
+    const locks = req.locks ?? {};
+    const players = req.players.map((p) => (locks[p.name] ? { ...p, locked: locks[p.name] } : p));
     if (players.length < SEATS) throw new Error(`Need at least ${SEATS} players, got ${players.length}.`);
     if (games < 1 || games > 3) throw new Error('Games must be 1, 2 or 3.');
     const tol = req.tolerance ?? SHUFFLE_TOLERANCE;

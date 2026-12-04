@@ -5,7 +5,7 @@ import { plural } from '../lib/format.ts';
 import { gameDate, nightLabel } from '../lib/history.ts';
 import { load, save } from '../lib/storage.ts';
 import { medals, minGamesForStars, type Medal } from '../lib/medals.ts';
-import { ROLES, ROLE_NAME, ROLE_SHORT, type Role } from '../lib/roles.ts';
+import { ROLES, ROLE_NAME, ROLE_SHORT, roleWord, type Role } from '../lib/roles.ts';
 import {
   aggregate,
   champKey,
@@ -298,7 +298,7 @@ export function StatsScreen() {
   const [role, setRole] = useState<Role | 'all'>('all');
   const nights = useMemo(() => (night === 'all' ? NIGHTS : NIGHTS.filter((n) => n.date === night)), [night]);
   const data = useMemo(() => aggregate(nights, role === 'all' ? null : role), [nights, role]);
-  const roleName = role === 'all' ? '' : ROLE_NAME[role].toLowerCase();
+  const roleName = role === 'all' ? '' : roleWord(role);
   const [full, setFull] = useState<boolean>(() => load<boolean>('stats-full') === true);
   const toggleFull = () =>
     setFull((f) => {
