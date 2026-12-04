@@ -4,7 +4,7 @@ import { ChampIcon, RoleIcon } from '../components/Icons.tsx';
 import { plural } from '../lib/format.ts';
 import { gameDate, nightLabel } from '../lib/history.ts';
 import { load, save } from '../lib/storage.ts';
-import { medals, type Medal } from '../lib/medals.ts';
+import { medals, minGamesForStars, type Medal } from '../lib/medals.ts';
 import { ROLES, ROLE_NAME, ROLE_SHORT, type Role } from '../lib/roles.ts';
 import {
   aggregate,
@@ -204,7 +204,7 @@ function Champ({ name }: { name: string }) {
   );
 }
 
-function Table<R>({ rows, cols, first, firstLabel, extra, extraLabel, defaultKey, stars = false }: {
+function Table<R>({ rows, cols, first, firstLabel, extra, extraLabel, defaultKey, stars = false, canStar }: {
   rows: R[];
   cols: Col<R>[];
   first: (r: R) => string;
@@ -214,6 +214,8 @@ function Table<R>({ rows, cols, first, firstLabel, extra, extraLabel, defaultKey
   defaultKey: string;
   /** Gold, silver and bronze stars for the top three in each stat. */
   stars?: boolean;
+  /** Who can earn a star (others still show, without stars). */
+  canStar?: (r: R) => boolean;
 }) {
   const starMap = useMemo(() => {
     const out = new Map<string, Map<string, Medal>>();
@@ -223,13 +225,14 @@ function Table<R>({ rows, cols, first, firstLabel, extra, extraLabel, defaultKey
       const fmt = c.fmt ?? ((v: number | null) => String(v));
       const entries = rows.map((r) => {
         const v = c.value(r);
-        const value = typeof v === 'number' ? v : null;
+        // Not enough games yet: left out of the running, so the next player up takes the star.
+        const value = typeof v === 'number' && (canStar?.(r) ?? true) ? v : null;
         return { name: first(r), value, shown: fmt(value) };
       });
       out.set(c.key, medals(entries, { lowerBetter: LOWER_IS_BETTER.has(c.key), goldOnly: GOLD_ONLY.has(c.key) }));
     }
     return out;
-  }, [stars, cols, rows, first]);
+  }, [stars, cols, rows, first, canStar]);
   const [sort, setSort] = useState<{ key: string; desc: boolean }>({ key: defaultKey, desc: true });
   const col = cols.find((c) => c.key === sort.key);
   const sorted = [...rows].sort((a, b) => {
@@ -390,6 +393,7 @@ export function StatsScreen() {
                 extraLabel="Champions"
                 defaultKey="games"
                 stars
+                canStar={(r) => r.games >= minGamesForStars(role)}
                 extra={(r) => (
                   <span className="champlist">
                     {r.champs.slice(0, 3).map(([c, n]) => (

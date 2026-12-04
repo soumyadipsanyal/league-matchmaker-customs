@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { medals, type MedalEntry } from '../src/lib/medals.ts';
+import { medals, minGamesForStars, type MedalEntry } from '../src/lib/medals.ts';
 
 // Made-up values, shown to one decimal place like the table.
 const e = (name: string, value: number | null): MedalEntry => ({ name, value, shown: value === null ? '–' : value.toFixed(1) });
@@ -25,5 +25,18 @@ describe('top-three stars', () => {
 
   it('gives only gold, to everyone tied on the most, when asked', () => {
     expect(asObject(medals([e('Ann', 1), e('Bo', 1), e('Cy', 1), e('Di', 0)], { goldOnly: true }))).toEqual({ Ann: 1, Bo: 1, Cy: 1 });
+  });
+});
+
+describe('who can earn a star', () => {
+  it('needs 3 games overall, or 2 in the role picked', () => {
+    expect(minGamesForStars('all')).toBe(3);
+    expect(minGamesForStars('jg')).toBe(2);
+  });
+
+  it('lets the next eligible player take the star', () => {
+    // Made-up: Ann (1 game) has the best number but can't earn a star yet.
+    const entries = [e('Ann', 9), e('Bo', 5), e('Cy', 4), e('Di', 3)].map((x) => (x.name === 'Ann' ? { ...x, value: null } : x));
+    expect(Object.fromEntries(medals(entries))).toEqual({ Bo: 1, Cy: 2, Di: 3 });
   });
 });

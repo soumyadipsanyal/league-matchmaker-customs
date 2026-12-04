@@ -8,6 +8,13 @@
  */
 export type Medal = 1 | 2 | 3;
 
+/**
+ * Games a player needs before they can earn a star: 3 overall (All roles), or
+ * 2 in the role picked. Anyone with fewer still shows in the table, just
+ * without stars, so one lucky game doesn't top the table.
+ */
+export const minGamesForStars = (role: string): number => (role === 'all' ? 3 : 2);
+
 export interface MedalEntry {
   name: string;
   value: number | null;
