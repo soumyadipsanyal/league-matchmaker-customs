@@ -386,6 +386,8 @@ export function StatsScreen() {
                 view === 'players' && (
                   <p className="note rolenote">
                     Support games only count towards Games, Win rate, VSPM, FB, Quadras and Pentas, and VSPM only counts support games.
+                    <br />
+                    Please click on “Sup” to see more role-relevant stats.
                   </p>
                 )
               )}
