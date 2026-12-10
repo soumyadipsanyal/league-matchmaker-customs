@@ -9,6 +9,7 @@ import { ROLES, ROLE_NAME, ROLE_SHORT, roleWord, type Role } from '../lib/roles.
 import {
   aggregate,
   champKey,
+  gamesBehind,
   records,
   type ChampRow,
   type PlayerRow,
@@ -214,8 +215,8 @@ function Table<R>({ rows, cols, first, firstLabel, extra, extraLabel, defaultKey
   defaultKey: string;
   /** Gold, silver and bronze stars for the top three in each stat. */
   stars?: boolean;
-  /** Who can earn a star (others still show, without stars). */
-  canStar?: (r: R) => boolean;
+  /** Who can earn a star in a column (others still show, without stars). */
+  canStar?: (r: R, key: string) => boolean;
 }) {
   const starMap = useMemo(() => {
     const out = new Map<string, Map<string, Medal>>();
@@ -226,7 +227,7 @@ function Table<R>({ rows, cols, first, firstLabel, extra, extraLabel, defaultKey
       const entries = rows.map((r) => {
         const v = c.value(r);
         // Not enough games yet: left out of the running, so the next player up takes the star.
-        const value = typeof v === 'number' && (canStar?.(r) ?? true) ? v : null;
+        const value = typeof v === 'number' && (canStar?.(r, c.key) ?? true) ? v : null;
         return { name: first(r), value, shown: fmt(value) };
       });
       out.set(c.key, medals(entries, { lowerBetter: LOWER_IS_BETTER.has(c.key), goldOnly: GOLD_ONLY.has(c.key) }));
@@ -239,9 +240,13 @@ function Table<R>({ rows, cols, first, firstLabel, extra, extraLabel, defaultKey
     if (sort.key === 'name') return sort.desc ? first(b).localeCompare(first(a)) : first(a).localeCompare(first(b));
     const va = col?.value(a) ?? null;
     const vb = col?.value(b) ?? null;
-    const na = typeof va === 'number' ? va : -Infinity;
-    const nb = typeof vb === 'number' ? vb : -Infinity;
-    return (sort.desc ? nb - na : na - nb) || first(a).localeCompare(first(b));
+    // Unknowns ("–") go to the bottom whichever way the column is sorted.
+    if (typeof va !== 'number' || typeof vb !== 'number') {
+      if (typeof va === 'number') return -1;
+      if (typeof vb === 'number') return 1;
+      return first(a).localeCompare(first(b));
+    }
+    return (sort.desc ? vb - va : va - vb) || first(a).localeCompare(first(b));
   });
   const click = (key: string) => setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: key !== 'name' }));
   const aria = (key: string) => (sort.key === key ? (sort.desc ? 'descending' : 'ascending') : 'none');
@@ -373,10 +378,16 @@ export function StatsScreen() {
                   </button>
                 ))}
               </div>
-              {role !== 'all' && (
+              {role !== 'all' ? (
                 <p className="note rolenote">
                   Only the games each player spent at {roleName}. KP%, DMG% and Gold% still compare with their whole team.
                 </p>
+              ) : (
+                view === 'players' && (
+                  <p className="note rolenote">
+                    Support games only count towards Games, Win rate, VSPM, FB, Quadras and Pentas, and VSPM only counts support games.
+                  </p>
+                )
               )}
             </div>
             {view === 'players' && data.players.length > 0 && (
@@ -387,7 +398,7 @@ export function StatsScreen() {
                   <Star medal={3} />
                 </span>
                 Gold, silver and bronze stars only go to players with {minGamesForStars(role)} or more games
-                {role === 'all' ? '.' : ` at ${roleName}.`}
+                {role === 'all' ? ' that count towards that stat (support games for VSPM, the rest for most others).' : ` at ${roleName}.`}
               </p>
             )}
             {view === 'players' && data.players.length === 0 ? (
@@ -404,7 +415,7 @@ export function StatsScreen() {
                 extraLabel="Champions"
                 defaultKey="games"
                 stars
-                canStar={(r) => r.games >= minGamesForStars(role)}
+                canStar={(r, key) => (role === 'all' ? gamesBehind(r, key) : r.games) >= minGamesForStars(role)}
                 extra={(r) => (
                   <span className="champlist">
                     {r.champs.slice(0, 3).map(([c, n]) => (

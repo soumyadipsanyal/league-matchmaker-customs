@@ -137,6 +137,8 @@ export function validateStats(data: unknown): string[] {
 interface Totals {
   games: number;
   wins: number;
+  /** Games whose kills, CS, gold, damage, shares and objectives count (see Counts). */
+  coreGames: number;
   k: number;
   d: number;
   a: number;
@@ -151,6 +153,7 @@ interface Totals {
   dmgMinutes: number;
   vision: number;
   visionMinutes: number;
+  visionGames: number;
   /** Only over games where turret damage was recorded. */
   turrets: number;
   turretGames: number;
@@ -176,6 +179,7 @@ interface Totals {
 const emptyTotals = (): Totals => ({
   games: 0,
   wins: 0,
+  coreGames: 0,
   k: 0,
   d: 0,
   a: 0,
@@ -189,6 +193,7 @@ const emptyTotals = (): Totals => ({
   dmgMinutes: 0,
   vision: 0,
   visionMinutes: 0,
+  visionGames: 0,
   turrets: 0,
   turretGames: 0,
   taken: 0,
@@ -208,16 +213,21 @@ const emptyTotals = (): Totals => ({
 
 export interface Rates {
   games: number;
+  /** Games behind everything but games, win rate, first bloods, multi-kills and VSPM (see Counts). */
+  coreGames: number;
+  /** Games behind VSPM. */
+  visionGames: number;
   wins: number;
   losses: number;
   /** 0–1 */
   winRate: number;
-  kda: number;
-  avgK: number;
-  avgD: number;
-  avgA: number;
-  csm: number;
-  gpm: number;
+  /** Null when no game counts towards them (a support-only player under All roles). */
+  kda: number | null;
+  avgK: number | null;
+  avgD: number | null;
+  avgA: number | null;
+  csm: number | null;
+  gpm: number | null;
   /** 0–1, or null when unknown */
   kp: number | null;
   dmgShare: number | null;
@@ -244,15 +254,17 @@ export interface Rates {
 function rates(t: Totals): Rates {
   return {
     games: t.games,
+    coreGames: t.coreGames,
+    visionGames: t.visionGames,
     wins: t.wins,
     losses: t.games - t.wins,
     winRate: t.games ? t.wins / t.games : 0,
-    kda: (t.k + t.a) / Math.max(1, t.d),
-    avgK: t.games ? t.k / t.games : 0,
-    avgD: t.games ? t.d / t.games : 0,
-    avgA: t.games ? t.a / t.games : 0,
-    csm: t.minutes ? t.cs / t.minutes : 0,
-    gpm: t.minutes ? t.gold / t.minutes : 0,
+    kda: t.coreGames ? (t.k + t.a) / Math.max(1, t.d) : null,
+    avgK: t.coreGames ? t.k / t.coreGames : null,
+    avgD: t.coreGames ? t.d / t.coreGames : null,
+    avgA: t.coreGames ? t.a / t.coreGames : null,
+    csm: t.minutes ? t.cs / t.minutes : null,
+    gpm: t.minutes ? t.gold / t.minutes : null,
     kp: t.teamKills ? (t.k + t.a) / t.teamKills : null,
     dmgShare: t.teamDmg ? t.dmg / t.teamDmg : null,
     goldShare: t.teamGold ? t.gold / t.teamGold : null,
@@ -271,9 +283,55 @@ function rates(t: Totals): Rates {
   };
 }
 
-function add(t: Totals, line: StatLine, team: StatLine[], won: boolean, minutes: number, obj?: TeamObjectives) {
+/**
+ * Which parts of a game go into a total. Games, wins, first bloods, quadras
+ * and pentas always count; `core` is everything else bar vision.
+ */
+interface Counts {
+  core: boolean;
+  vision: boolean;
+}
+const EVERYTHING: Counts = { core: true, vision: true };
+
+/**
+ * Under All roles, a player's support games count only towards games, win
+ * rate, first bloods, quadras, pentas and VSPM, and VSPM counts nothing but
+ * support games: so supports aren't measured on CS and damage, nor carries
+ * on vision. A single role counts everything.
+ */
+function playerCounts(line: StatLine, role: Role | null): Counts {
+  if (role || line.role === undefined) return EVERYTHING;
+  return line.role === 'sp' ? { core: false, vision: true } : { core: true, vision: false };
+}
+
+/** Columns where every game counts, support games included. */
+const EVERY_GAME_STATS = new Set(['games', 'wins', 'losses', 'winRate', 'firstBloods', 'quadras', 'pentas']);
+
+/** How many games stand behind a row's number in a column, e.g. support games only for VSPM. */
+export function gamesBehind(row: Rates, key: string): number {
+  if (EVERY_GAME_STATS.has(key)) return row.games;
+  return key === 'vspm' ? row.visionGames : row.coreGames;
+}
+
+function add(t: Totals, line: StatLine, team: StatLine[], won: boolean, minutes: number, obj?: TeamObjectives, counts: Counts = EVERYTHING) {
   t.games++;
   if (won) t.wins++;
+  if (typeof line.firstBlood === 'boolean') {
+    t.fbGames++;
+    if (line.firstBlood) t.fb++;
+  }
+  if (typeof line.multi === 'number') {
+    t.multiGames++;
+    if (line.multi === 4) t.quadras++;
+    if (line.multi >= 5) t.pentas++;
+  }
+  if (counts.vision && typeof line.vision === 'number') {
+    t.vision += line.vision;
+    t.visionMinutes += minutes;
+    t.visionGames++;
+  }
+  if (!counts.core) return;
+  t.coreGames++;
   t.k += line.k;
   t.d += line.d;
   t.a += line.a;
@@ -287,10 +345,6 @@ function add(t: Totals, line: StatLine, team: StatLine[], won: boolean, minutes:
     t.teamDmg += team.reduce((s, l) => s + (l.dmg as number), 0);
     t.dmgMinutes += minutes;
   }
-  if (typeof line.vision === 'number') {
-    t.vision += line.vision;
-    t.visionMinutes += minutes;
-  }
   if (typeof line.turrets === 'number') {
     t.turrets += line.turrets;
     t.turretGames++;
@@ -298,15 +352,6 @@ function add(t: Totals, line: StatLine, team: StatLine[], won: boolean, minutes:
   if (typeof line.taken === 'number' && team.every((l) => typeof l.taken === 'number')) {
     t.taken += line.taken;
     t.teamTaken += team.reduce((s, l) => s + (l.taken as number), 0);
-  }
-  if (typeof line.firstBlood === 'boolean') {
-    t.fbGames++;
-    if (line.firstBlood) t.fb++;
-  }
-  if (typeof line.multi === 'number') {
-    t.multiGames++;
-    if (line.multi === 4) t.quadras++;
-    if (line.multi >= 5) t.pentas++;
   }
   if (obj) {
     t.objGames++;
@@ -335,7 +380,8 @@ const countDesc = (m: Map<string, number>): [string, number][] => [...m].sort((a
 /**
  * Per-player and per-champion rows for the given nights. With a role, only
  * the games each player spent in that role count (shares such as KP% still
- * compare with their whole team in those games).
+ * compare with their whole team in those games). Without one, player rows
+ * treat support games apart (see playerCounts); champion rows count every game.
  */
 export function aggregate(nights: StatNight[], role: Role | null = null): { players: PlayerRow[]; champs: ChampRow[]; games: number } {
   const players = new Map<string, { t: Totals; champs: Map<string, number> }>();
@@ -350,7 +396,7 @@ export function aggregate(nights: StatNight[], role: Role | null = null): { play
         for (const line of team) {
           if (role && line.role !== role) continue;
           const p = players.get(line.player) ?? { t: emptyTotals(), champs: new Map() };
-          add(p.t, line, team, g.winner === side, minutes, g.objectives?.[side]);
+          add(p.t, line, team, g.winner === side, minutes, g.objectives?.[side], playerCounts(line, role));
           p.champs.set(line.champ, (p.champs.get(line.champ) ?? 0) + 1);
           players.set(line.player, p);
           const c = champs.get(line.champ) ?? { t: emptyTotals(), players: new Map() };

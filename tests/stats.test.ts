@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { aggregate, champKey, minutesOf, records, validateStats, type StatGame, type StatLine } from '../src/lib/stats.ts';
-import { nightLabel, shotsFor } from '../src/lib/history.ts';
+import { aggregate, champKey, gamesBehind, minutesOf, records, validateStats, type StatGame, type StatLine } from '../src/lib/stats.ts';
+import { nightLabel, shotsFor, sidesSwapped } from '../src/lib/history.ts';
 
 const line = (player: string, champ: string, k: number, d: number, a: number, cs: number, gold: number, dmg: number | null = null, vision: number | null = null): StatLine => ({
   player,
@@ -122,6 +122,12 @@ describe('match history', () => {
     expect(s.games.get(2)).toEqual(['assets/history/2026-11-26/Game 2.jpg', 'assets/history/2026-11-26/game-2-b.png']);
     expect(s.other).toEqual(['assets/history/2026-11-26/team-photo.jpg']);
   });
+
+  it('notices when the lobby put the saved teams on the other sides', () => {
+    const names = (side: StatLine[]) => side.map((l) => ({ name: l.player }));
+    expect(sidesSwapped({ blue: names(game.blue) }, game)).toBe(false);
+    expect(sidesSwapped({ blue: names(game.red) }, game)).toBe(true);
+  });
 });
 
 describe('turret damage and the role filter', () => {
@@ -230,6 +236,78 @@ describe('damage taken, first blood and multi-kills', () => {
     const msg = validateStats(bad).join(' ');
     expect(msg).toMatch(/only one player can have first blood/);
     expect(msg).toMatch(/"multi" must be a whole number from 0 to 5/);
+  });
+});
+
+describe('All roles: support games kept apart', () => {
+  // Made-up numbers. Game 1 (30 min, blue wins): Ann mid on Ahri, Ed support.
+  // Game 2 (20 min, red wins): Ann support on Thresh (first blood, a quadra), Ed mid on Lux.
+  const ROLES5 = ['top', 'jg', 'mid', 'adc', 'sp'] as const;
+  const g1: StatGame = {
+    ...game,
+    blue: game.blue.map((l, i) => ({ ...l, role: (['mid', 'jg', 'top', 'adc', 'sp'] as const)[i], turrets: l.player === 'Ann' ? 3000 : 1000, firstBlood: false, multi: 1 })),
+    red: game.red.map((l, i) => ({ ...l, role: ROLES5[i], vision: 20, turrets: 1000, firstBlood: false, multi: 1 })),
+  };
+  const annSupport: StatLine = { player: 'Ann', champ: 'Thresh', role: 'sp', k: 1, d: 4, a: 12, cs: 20, gold: 5_000, dmg: 6_000, vision: 60, turrets: 500, firstBlood: true, multi: 4 };
+  const g2: StatGame = {
+    ...g1,
+    game: 2,
+    duration: '20:00',
+    winner: 'red',
+    blue: g1.blue.map((l) => (l.player === 'Ann' ? annSupport : l.player === 'Ed' ? { ...l, champ: 'Lux', role: 'mid' } : l)),
+  };
+  const night = [{ date: '2026-12-10', games: [g1, g2] }];
+  const all = aggregate(night);
+  const row = (name: string, rows = all.players) => rows.find((p) => p.player === name)!;
+
+  it('counts every game for games, win rate, first bloods, quadras and pentas', () => {
+    expect(row('Ann')).toMatchObject({ games: 2, wins: 1, losses: 1, winRate: 0.5, firstBloods: 1, quadras: 1, pentas: 0 });
+  });
+
+  it('leaves support games out of everything else', () => {
+    const ann = row('Ann');
+    expect(ann.kda).toBeCloseTo((5 + 7) / 2, 10);
+    expect(ann.avgK).toBeCloseTo(5, 10);
+    expect(ann.csm).toBeCloseTo(240 / 30, 10);
+    expect(ann.gpm).toBeCloseTo(12_000 / 30, 10);
+    expect(ann.kp).toBeCloseTo((5 + 7) / 20, 10);
+    expect(ann.dpm).toBeCloseTo(30_000 / 30, 10);
+    expect(ann.turretDmg).toBeCloseTo(3000, 10);
+  });
+
+  it('counts only support games for VSPM', () => {
+    expect(row('Ann').vspm).toBeCloseTo(60 / 20, 10);
+    expect(row('Ed').vspm).toBeCloseTo(80 / 30, 10);
+    // Never played support: no VSPM under All roles.
+    expect(row('Bo').vspm).toBeNull();
+  });
+
+  it('shows "–" for the rest when every game was at support', () => {
+    expect(row('Jo')).toMatchObject({ games: 2, kda: null, avgK: null, csm: null, gpm: null, kp: null, dpm: null, turretDmg: null });
+    expect(row('Jo').vspm).toBeCloseTo((20 + 20) / 50, 10);
+  });
+
+  it('says how many games stand behind each number, for stars', () => {
+    const ann = row('Ann');
+    expect(ann).toMatchObject({ games: 2, coreGames: 1, visionGames: 1 });
+    expect(['games', 'winRate', 'firstBloods', 'quadras', 'pentas'].map((k) => gamesBehind(ann, k))).toEqual([2, 2, 2, 2, 2]);
+    expect(['kda', 'avgA', 'csm', 'kp', 'dpm', 'turretDmg'].map((k) => gamesBehind(ann, k))).toEqual([1, 1, 1, 1, 1, 1]);
+    expect(gamesBehind(ann, 'vspm')).toBe(1);
+    expect(row('Jo')).toMatchObject({ coreGames: 0, visionGames: 2 });
+    expect(gamesBehind(row('Bo'), 'vspm')).toBe(0);
+  });
+
+  it('leaves each role on its own, and champion rows, unchanged', () => {
+    const mid = row('Ann', aggregate(night, 'mid').players);
+    expect(mid).toMatchObject({ games: 1 });
+    expect(mid.vspm).toBeCloseTo(30 / 30, 10);
+    const sp = row('Ann', aggregate(night, 'sp').players);
+    expect(sp.kda).toBeCloseTo((1 + 12) / 4, 10);
+    expect(sp.csm).toBeCloseTo(20 / 20, 10);
+    const thresh = all.champs.find((c) => c.champ === 'Thresh')!;
+    expect(thresh.games).toBe(2);
+    expect(thresh.csm).toBeCloseTo((30 + 20) / 50, 10);
+    expect(thresh.vspm).toBeCloseTo((80 + 60) / 50, 10);
   });
 });
 
