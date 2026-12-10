@@ -421,7 +421,6 @@ interface LineInGame {
   line: StatLine;
   team: StatLine[];
   minutes: number;
-  obj?: TeamObjectives;
 }
 
 const teamShare = (c: LineInGame, key: 'dmg' | 'taken'): number | null => {
@@ -464,12 +463,6 @@ export const RECORD_STATS = [
   { key: 'turretDmg', value: (c: LineInGame) => (typeof c.line.turrets === 'number' ? c.line.turrets : null) },
   { key: 'vspm', value: (c: LineInGame) => perMinute(c.line.vision, c.minutes) },
   { key: 'penta', flag: true, value: (c: LineInGame) => (typeof c.line.multi === 'number' ? Number(c.line.multi >= 5) : null) },
-  // The player's team's objectives in that game (shown for junglers).
-  { key: 'drakes', value: (c: LineInGame) => (c.obj ? c.obj.dragons - c.obj.elders : null) },
-  { key: 'grubs', value: (c: LineInGame) => (c.obj ? c.obj.grubs : null) },
-  { key: 'heralds', value: (c: LineInGame) => (c.obj ? c.obj.heralds : null) },
-  { key: 'barons', value: (c: LineInGame) => (c.obj ? c.obj.barons : null) },
-  { key: 'elders', value: (c: LineInGame) => (c.obj ? c.obj.elders : null) },
 ] as const satisfies readonly { key: string; flag?: boolean; value: (c: LineInGame) => number | null }[];
 
 export type RecordKey = (typeof RECORD_STATS)[number]['key'];
@@ -501,7 +494,7 @@ export function records(nights: StatNight[], role: Role | null = null): StatReco
       for (const side of ['blue', 'red'] as const) {
         for (const line of g[side]) {
           if (role && line.role !== role) continue;
-          lines.push({ line, team: g[side], minutes, obj: g.objectives?.[side], date: n.date, game: g.game });
+          lines.push({ line, team: g[side], minutes, date: n.date, game: g.game });
         }
       }
     }
@@ -521,7 +514,7 @@ export function records(nights: StatNight[], role: Role | null = null): StatReco
         holders.push(holder);
       }
     }
-    // A best of 0 (no pentas, no Elder dragons yet) isn't a record anyone holds.
+    // A best of 0 (no pentas yet) isn't a record anyone holds.
     if (best === 0) holders = [];
     return { key: stat.key, flag, value: best, holders };
   });

@@ -349,12 +349,15 @@ describe('single-game records', () => {
     expect(penta.holders).toEqual([]);
   });
 
-  it('follows the role filter and reports objectives for the team', () => {
+  it('follows the role filter', () => {
     // Ann played mid in game 1 only, so her 9/0/3 jungle game isn't a mid record.
     expect(rec('kda', 'mid').holders[0]).toMatchObject({ player: 'Ann', game: 1 });
-    expect(rec('grubs', 'jg')).toMatchObject({ value: 3, holders: [{ player: 'Ann', game: 2 }] });
     expect(rec('turretDmg').value).toBeNull();
-    // Nobody took an Elder dragon: no holders, rather than everyone tied on 0.
-    expect(rec('elders', 'jg')).toMatchObject({ value: 0, holders: [] });
+  });
+
+  it('has no team-objective records, even for junglers', () => {
+    // Game 2 has objectives typed in, but drakes, grubs and so on aren't single-game records.
+    const keys = records(night, 'jg').map((r) => r.key as string);
+    for (const k of ['drakes', 'grubs', 'heralds', 'barons', 'elders']) expect(keys).not.toContain(k);
   });
 });

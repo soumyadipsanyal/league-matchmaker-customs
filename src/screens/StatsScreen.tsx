@@ -113,13 +113,7 @@ const RECORD_INFO: Record<RecordKey, { label: string; fmt: Fmt }> = {
   turretDmg: { label: 'Most turret damage', fmt: thou },
   vspm: { label: 'Highest VSPM', fmt: dec2 },
   penta: { label: 'Penta kill', fmt: int },
-  drakes: { label: 'Most drakes', fmt: int },
-  grubs: { label: 'Most void grubs', fmt: int },
-  heralds: { label: 'Most heralds', fmt: int },
-  barons: { label: 'Most barons', fmt: int },
-  elders: { label: 'Most Elder dragons', fmt: int },
 };
-const OBJECTIVE_RECORDS = new Set<RecordKey>(['drakes', 'grubs', 'heralds', 'barons', 'elders']);
 const NOT_FOR_SUPPORT_RECORDS = new Set<RecordKey>(['csm', 'turretDmg']);
 /** Holders shown on a card before "+N more". */
 const MAX_HOLDERS = 3;
@@ -166,7 +160,7 @@ function RecordCard({ r }: { r: StatRecord }) {
 /** Single-game records: the best one game for each stat, with who did it and on what. */
 function Records({ nights, role }: { nights: StatNight[]; role: Role | 'all' }) {
   const recs = useMemo(() => records(nights, role === 'all' ? null : role), [nights, role]);
-  const shown = recs.filter((r) => (role === 'jg' || !OBJECTIVE_RECORDS.has(r.key)) && !(role === 'sp' && NOT_FOR_SUPPORT_RECORDS.has(r.key)));
+  const shown = recs.filter((r) => !(role === 'sp' && NOT_FOR_SUPPORT_RECORDS.has(r.key)));
   return (
     <section className="records" aria-labelledby="records-h">
       <div className="rec-head">
@@ -205,14 +199,13 @@ function Champ({ name }: { name: string }) {
   );
 }
 
-function Table<R>({ rows, cols, first, firstLabel, extra, extraLabel, defaultKey, stars = false, canStar }: {
+function Table<R>({ rows, cols, first, firstLabel, extra, extraLabel, stars = false, canStar }: {
   rows: R[];
   cols: Col<R>[];
   first: (r: R) => string;
   firstLabel: string;
   extra: (r: R) => ReactNode;
   extraLabel: string;
-  defaultKey: string;
   /** Gold, silver and bronze stars for the top three in each stat. */
   stars?: boolean;
   /** Who can earn a star in a column (others still show, without stars). */
@@ -234,7 +227,8 @@ function Table<R>({ rows, cols, first, firstLabel, extra, extraLabel, defaultKey
     }
     return out;
   }, [stars, cols, rows, first, canStar]);
-  const [sort, setSort] = useState<{ key: string; desc: boolean }>({ key: defaultKey, desc: true });
+  // A to Z by name until a heading is tapped.
+  const [sort, setSort] = useState<{ key: string; desc: boolean }>({ key: 'name', desc: false });
   const col = cols.find((c) => c.key === sort.key);
   const sorted = [...rows].sort((a, b) => {
     if (sort.key === 'name') return sort.desc ? first(b).localeCompare(first(a)) : first(a).localeCompare(first(b));
@@ -415,7 +409,6 @@ export function StatsScreen() {
                 first={(r) => r.player}
                 firstLabel="Player"
                 extraLabel="Champions"
-                defaultKey="games"
                 stars
                 canStar={(r, key) => (role === 'all' ? gamesBehind(r, key) : r.games) >= minGamesForStars(role)}
                 extra={(r) => (
@@ -438,7 +431,6 @@ export function StatsScreen() {
                 first={(r) => r.champ}
                 firstLabel="Champion"
                 extraLabel="Played by"
-                defaultKey="games"
                 extra={(r) => r.players.map(([p, n]) => (n > 1 ? `${p} ×${n}` : p)).join(', ')}
               />
             )}
