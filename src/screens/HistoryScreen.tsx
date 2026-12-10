@@ -3,14 +3,16 @@ import manifest, { historyNights } from 'virtual:asset-manifest';
 import statsData from '../data/match-stats.json';
 import { assetUrl } from '../lib/assets.ts';
 import { plural } from '../lib/format.ts';
-import { nightLabel, shotsFor } from '../lib/history.ts';
+import { nightLabel, shotsFor, sidesSwapped } from '../lib/history.ts';
 import type { StatGame, StatsFile } from '../lib/stats.ts';
 import type { RecordGame, RecordsFile } from '../lib/records.ts';
 import { ROLES, ROLE_NAME } from '../lib/roles.ts';
 
 const STATS = statsData as StatsFile;
 
-function Lineup({ g }: { g: RecordGame }) {
+function Lineup({ g: saved, played }: { g: RecordGame; played?: StatGame }) {
+  // Show the sides the game was actually played on, as the scoreboard has them.
+  const g = played && sidesSwapped(saved, played) ? { ...saved, blue: saved.red, red: saved.blue } : saved;
   return (
     <div className="lineup">
       <table>
@@ -86,12 +88,13 @@ function Night({ date, saved, done }: { date: string; saved: RecordGame[]; done:
           {games.length === 0 && shots.other.length === 0 && <p className="note">No screenshots for this night yet.</p>}
           {games.map((n) => {
             const paths = shots.games.get(n) ?? [];
+            const played = recorded.find((g) => g.game === n);
             return (
               <section className="hgame" key={n}>
                 <h3>
-                  Game {n} {result(recorded.find((g) => g.game === n))}
+                  Game {n} {result(played)}
                 </h3>
-                {saved[n - 1] && <Lineup g={saved[n - 1]} />}
+                {saved[n - 1] && <Lineup g={saved[n - 1]} played={played} />}
                 {paths.length ? <Shots paths={paths} label={`Game ${n}`} /> : <p className="note">No screenshot for this game yet.</p>}
               </section>
             );

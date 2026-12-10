@@ -23,6 +23,17 @@ export function nightLabel(iso: string): string {
   return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }
 
+/**
+ * True when the scoreboard has a saved game's teams on the other sides from
+ * the ones the site suggested (the lobby put them the other way round), so the
+ * lineup should be shown flipped to agree with the screenshot and the result.
+ */
+export function sidesSwapped(saved: { blue: readonly { name: string }[] }, played: { blue: readonly { player: string }[]; red: readonly { player: string }[] }): boolean {
+  const onBlue = saved.blue.filter((p) => played.blue.some((l) => l.player === p.name)).length;
+  const onRed = saved.blue.filter((p) => played.red.some((l) => l.player === p.name)).length;
+  return onRed > onBlue;
+}
+
 export interface NightShots {
   /** Game number → screenshot paths, sorted by name. */
   games: Map<number, string[]>;
