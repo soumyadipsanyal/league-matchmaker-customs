@@ -77,6 +77,21 @@ export interface Player extends PublicPlayer {
 /** A one-trick's id in selections: "Subham:Sett". */
 export const otId = (player: string, key: string) => `${player}:${key}`;
 
+/**
+ * A player's one-trick champions, each once with every role it counts in
+ * (map order). A champion can be listed for more than one role, such as
+ * Swain at support and top; one toggle allows it in all of them.
+ */
+export function oneTrickChamps(p: PublicPlayer): { champ: string; key: string; roles: Role[] }[] {
+  const byKey = new Map<string, { champ: string; key: string; roles: Role[] }>();
+  for (const o of p.ot) {
+    const c = byKey.get(o.key) ?? byKey.set(o.key, { champ: o.champ, key: o.key, roles: [] }).get(o.key)!;
+    if (!c.roles.includes(o.role)) c.roles.push(o.role);
+  }
+  for (const c of byKey.values()) c.roles.sort((a, b) => ROLES.indexOf(a) - ROLES.indexOf(b));
+  return [...byKey.values()];
+}
+
 export const rolesNotSet = (p: PublicPlayer) => p.roles.length === 0;
 
 /** Checks roster.private.json and returns a list of problems (empty = fine). */
@@ -138,6 +153,10 @@ export function validateRoster(data: unknown): string[] {
           if (typeof t.key !== 'string' || !/^[A-Za-z0-9_-]+$/.test(t.key)) errs.push(`${ow}: "key" must be letters and numbers only, such as "MasterYi".`);
           if (!isRole(t.role)) errs.push(`${ow}: "role" must be one of ${ROLES.join(', ')}.`);
           if (typeof t.rating !== 'number' || !(t.rating >= 0 && t.rating <= 10)) errs.push(`${ow}: "rating" must be a number from 0 to 10.`);
+          // The same champion in another role: one rating, so it has to match.
+          const earlier = (e.ot as unknown[]).slice(0, j).map((x) => (x ?? {}) as Record<string, unknown>).filter((x) => x.key === t.key);
+          if (earlier.some((x) => x.role === t.role)) errs.push(`${ow}: ${String(t.key)} is already listed for "${String(t.role)}".`);
+          if (earlier.some((x) => x.rating !== t.rating)) errs.push(`${ow}: ${String(t.key)} is listed again with a different rating; one champion has one rating.`);
         });
     }
   });

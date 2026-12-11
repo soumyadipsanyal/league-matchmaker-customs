@@ -65,6 +65,17 @@ describe('password lock (AES-GCM, PBKDF2 key)', () => {
     expect(more).toMatch(/"roleRatings" has "jg", which isn't in "roles"/);
     expect(more).toMatch(/the "top" rating must be a number from 0 to 10/);
   });
+
+  it('lets one champion be a one-trick in two roles, with one rating', () => {
+    const swain = (role: 'sp' | 'top', rating = 1.5) => ({ champ: 'Swain', key: 'Swain', role, rating });
+    expect(validateRoster([{ name: 'A', rating: 1, roles: { sp: 0, top: 1 }, ot: [swain('sp'), swain('top')] }])).toEqual([]);
+    const errs = validateRoster([
+      { name: 'B', rating: 1, roles: { sp: 0, top: 1 }, ot: [swain('sp'), swain('top', 2)] },
+      { name: 'C', rating: 1, roles: { sp: 0 }, ot: [swain('sp'), swain('sp')] },
+    ]).join('\n');
+    expect(errs).toMatch(/\(B\).*different rating/);
+    expect(errs).toMatch(/\(C\).*already listed for "sp"/);
+  });
 });
 
 describe('scrambled copy for team-making', () => {

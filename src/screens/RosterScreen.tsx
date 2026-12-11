@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { ChampIcon, RoleIcon } from '../components/Icons.tsx';
 import { baseRating, roleRating, roleSteps } from '../engine/rating.ts';
-import { fmt, stepsText } from '../lib/format.ts';
-import { ROLES, ROLE_NAME, ROLE_SHORT, type Role } from '../lib/roles.ts';
-import type { Player, PublicPlayer } from '../lib/roster.ts';
+import { andList, fmt, stepsText } from '../lib/format.ts';
+import { ROLES, ROLE_NAME, ROLE_SHORT, roleWord, type Role } from '../lib/roles.ts';
+import { oneTrickChamps, type Player, type PublicPlayer } from '../lib/roster.ts';
 
 type SortKey = 'main' | 'name' | 'ot' | Role;
 interface Sort {
@@ -48,19 +48,25 @@ export function RosterScreen({ players, rated, drop }: Props) {
   const ariaSort = (k: SortKey) => (key.key === k ? (key.desc ? 'descending' : 'ascending') : 'none');
 
   const otCell = (p: PublicPlayer) =>
-    p.ot.map((o) => {
+    oneTrickChamps(p).map((o) => {
       const full = rated?.get(p.name);
       const otR = full?.otRating[o.key];
-      const rs = full ? roleSteps(full, o.role) : null;
-      const base = full && rs ? baseRating(full, o.role, rs.steps, rs.unlisted, drop) : null;
+      // Their usual rating in each role the champion counts in; the "+" is over the highest.
+      const bases = full
+        ? o.roles.map((r) => {
+            const rs = roleSteps(full, r);
+            return { r, base: baseRating(full, r, rs.steps, rs.unlisted, drop) };
+          })
+        : [];
+      const base = bases.length ? Math.max(...bases.map((b) => b.base)) : null;
       return (
         <span
           className="otb"
           key={o.key}
           title={
             full && otR !== undefined && base !== null
-              ? `${p.name} on ${o.champ}: ${fmt(otR)}, against ${fmt(base)} in ${ROLE_NAME[o.role].toLowerCase()} on other champions`
-              : `${p.name} one-tricks ${o.champ} (${ROLE_NAME[o.role].toLowerCase()})`
+              ? `${p.name} on ${o.champ}: ${fmt(otR)}, against ${andList(bases.map((b) => `${fmt(b.base)} in ${roleWord(b.r)}`))} on other champions`
+              : `${p.name} one-tricks ${o.champ} (${andList(o.roles.map(roleWord))})`
           }
         >
           <ChampIcon champ={o.champ} champKey={o.key} />

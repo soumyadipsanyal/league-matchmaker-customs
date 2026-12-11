@@ -4,7 +4,7 @@ import { placedSlot, roleRating, slotFor } from '../src/engine/rating.ts';
 import { rolePenalty, scoreLineup } from '../src/engine/score.ts';
 import { Balancer } from '../src/engine/balance.ts';
 import { ROLES } from '../src/lib/roles.ts';
-import { otId } from '../src/lib/roster.ts';
+import { oneTrickChamps, otId } from '../src/lib/roster.ts';
 import { player, syntheticRoster, toMatch } from './helpers.ts';
 
 const DROP = DEFAULT_STEP_DROP;
@@ -74,6 +74,18 @@ describe('one-tricks', () => {
   it('re-derives the same numbers from a stored placement', () => {
     expect(placedSlot(p, 'jg', 'Yi', DROP).value).toBeCloseTo(8.5, 10);
     expect(placedSlot(p, 'jg', null, DROP).value).toBe(6.5);
+  });
+
+  it('counts a champion listed for two roles in both, with one toggle', () => {
+    // Main support at 1, top set to exactly 0; Swain counts 1.5 at support and at top.
+    const s = { ...player('F', 1, { sp: 0, top: 1 }, [{ key: 'Swain', role: 'sp', rating: 1.5 }, { key: 'Swain', role: 'top', rating: 1.5 }]), roleRatings: { top: 0 } };
+    const on = new Set([otId('F', 'Swain')]);
+    expect(slotFor(s, 'sp', on, DROP)).toMatchObject({ value: 1.5, champ: 'Swain' });
+    expect(slotFor(s, 'top', on, DROP)).toMatchObject({ value: 1.5, champ: 'Swain' });
+    // Not allowed tonight: the usual ratings, unchanged.
+    expect(slotFor(s, 'sp', none, DROP)).toMatchObject({ value: 1, champ: null });
+    expect(slotFor(s, 'top', none, DROP)).toMatchObject({ value: 0, champ: null });
+    expect(oneTrickChamps(s)).toEqual([{ champ: 'Swain', key: 'Swain', roles: ['top', 'sp'] }]);
   });
 });
 

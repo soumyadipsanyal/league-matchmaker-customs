@@ -3,7 +3,7 @@ import { ADJUST_MAX, ADJUST_STEP, type Adjustments } from '../lib/adjust.ts';
 import { andList, fmt, plural } from '../lib/format.ts';
 import { fullRoles, type RoleLocks } from '../lib/locks.ts';
 import { ROLES, ROLE_NAME, roleWord, type Role } from '../lib/roles.ts';
-import { otId, type Player, type PublicPlayer } from '../lib/roster.ts';
+import { oneTrickChamps, otId, type Player, type PublicPlayer } from '../lib/roster.ts';
 import { ChampIcon, RoleIcon } from '../components/Icons.tsx';
 
 interface Props {
@@ -68,7 +68,7 @@ export function TonightScreen(props: Props) {
   };
   const count = players.filter((p) => selected.has(p.name)).length;
   const short = Math.max(0, 10 - count);
-  const allowedCount = players.reduce((n, p) => n + (selected.has(p.name) ? p.ot.filter((o) => ots.has(otId(p.name, o.key))).length : 0), 0);
+  const allowedCount = players.reduce((n, p) => n + (selected.has(p.name) ? oneTrickChamps(p).filter((o) => ots.has(otId(p.name, o.key))).length : 0), 0);
 
   let msg = '';
   if (short > 0) msg = `Pick ${plural(short, 'more player')} to make teams.`;
@@ -222,7 +222,7 @@ export function TonightScreen(props: Props) {
                     )}
                     {r && <span className="prate">{fmt(r.rating)}</span>}
                   </button>
-                  {p.ot.map((o) => {
+                  {oneTrickChamps(p).map((o) => {
                     const id = otId(p.name, o.key);
                     return (
                       <button
@@ -232,7 +232,7 @@ export function TonightScreen(props: Props) {
                         aria-pressed={ots.has(id)}
                         disabled={!on}
                         onClick={() => props.onToggleOt(id)}
-                        title={on ? `Allow ${p.name} on ${o.champ} (${ROLE_NAME[o.role].toLowerCase()}) tonight` : `Select ${p.name} first`}
+                        title={on ? `Allow ${p.name} on ${o.champ} (${andList(o.roles.map(roleWord))}) tonight` : `Select ${p.name} first`}
                       >
                         <ChampIcon champ={o.champ} champKey={o.key} />
                         <span className="otl">
