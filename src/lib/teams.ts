@@ -65,12 +65,15 @@ export function champName(byName: Map<string, PublicPlayer>, player: string, key
   return byName.get(player)?.ot.find((o) => o.key === key)?.champ ?? key;
 }
 
-/** Plain text for the group chat. Never includes ratings. */
-export function teamsToText(t: Teams, byName: Map<string, PublicPlayer>): string {
+/** Plain text for the group chat: every game, or just the one at index `only`. Never includes ratings. */
+export function teamsToText(t: Teams, byName: Map<string, PublicPlayer>, only?: number): string {
   const who = (p: Placement) => (p.champ ? `${p.name} (${champName(byName, p.name, p.champ)})` : p.name);
-  const lines = [`Thursday Customs: ${plural(t.games.length, 'game')}`];
-  t.games.forEach((g, i) => {
-    lines.push('', t.games.length > 1 ? `Game ${i + 1}: Blue v Red` : 'Blue v Red');
+  const many = t.games.length > 1;
+  const one = many && only !== undefined ? t.games[only] : undefined;
+  const lines = [one ? `Thursday Customs: game ${only! + 1} of ${t.games.length}` : `Thursday Customs: ${plural(t.games.length, 'game')}`];
+  (one ? [one] : t.games).forEach((g, i) => {
+    // On its own, a game is already named in the first line.
+    lines.push('', many && !one ? `Game ${i + 1}: Blue v Red` : 'Blue v Red');
     ROLES.forEach((r, k) => lines.push(`${ROLE_NAME[r]}: ${who(g.blue[k])} v ${who(g.red[k])}`));
     if (g.out.length) lines.push(`Sitting out: ${andList(g.out)}`);
   });

@@ -1,9 +1,27 @@
+import '../styles/extras.css';
+import { useState } from 'react';
 import { AssetImg, RoleGlyph, monogram, useBrokenImages } from '../components/Icons.tsx';
+import statsData from '../data/match-stats.json';
 import { DEFAULT_STEP_DROP, STEP_DROP_MAX, STEP_DROP_MIN } from '../engine/constants.ts';
 import { assetState, backgroundFiles, backgroundLabel, imageSpecs } from '../lib/assets.ts';
-import { fmt } from '../lib/format.ts';
+import { fmt, plural } from '../lib/format.ts';
+import { nightLabel } from '../lib/history.ts';
 import { ROLES, ROLE_FILE } from '../lib/roles.ts';
 import type { PublicPlayer } from '../lib/roster.ts';
+import type { StatsFile } from '../lib/stats.ts';
+import { clearSaved } from '../lib/storage.ts';
+
+/** Nights with at least one game recorded for Stats, oldest first. */
+const STAT_NIGHTS = (statsData as StatsFile).nights.filter((n) => n.games.length > 0).sort((a, b) => a.date.localeCompare(b.date));
+const STAT_GAMES = STAT_NIGHTS.reduce((sum, n) => sum + n.games.length, 0);
+const LATEST_NIGHT = STAT_NIGHTS.at(-1);
+
+/** Clears this device's saved choices and starts the page afresh, once the user has agreed. */
+function forgetEverything() {
+  if (!window.confirm("Forget everything the site has saved on this device? This can't be undone.")) return;
+  clearSaved();
+  window.location.reload();
+}
 
 interface Props {
   players: PublicPlayer[];
@@ -34,6 +52,8 @@ export function SettingsScreen({ players, drop, onDrop, background, onBackground
   const groups = imageSpecs(players);
   const all = groups.flatMap((g) => g.items);
   const found = all.filter((i) => assetState(i.path).kind === 'found' && !broken.has(i.path)).length;
+  // Open while an image is missing or won't load, until the user opens or closes it themselves.
+  const [imagesOpen, setImagesOpen] = useState<boolean | null>(null);
 
   return (
     <section className="band">
@@ -98,43 +118,75 @@ export function SettingsScreen({ players, drop, onDrop, background, onBackground
         </div>
 
         <div className="card">
-          <h2>Images</h2>
+          <h2>What's loaded</h2>
+          <ul className="ex-facts">
+            <li>{plural(players.length, 'player')} on the roster</li>
+            <li>
+              {plural(STAT_GAMES, 'game')} recorded for Stats, over {plural(STAT_NIGHTS.length, 'night')}
+            </li>
+            {LATEST_NIGHT && <li>Latest night in Stats: {nightLabel(LATEST_NIGHT.date)}</li>}
+          </ul>
+        </div>
+
+        <details className="night ex-fold" open={imagesOpen ?? found < all.length} onToggle={(e) => setImagesOpen(e.currentTarget.open)}>
+          <summary>
+            <h2>Images</h2>
+            <span className="nmeta">
+              {found} of {all.length} found
+            </span>
+            <svg className="gl chev" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+          <div className="nbody">
+            <p className="sub">
+              {found} of {all.length} found. Drop official PNGs into <code>public/assets</code> using the exact file names below (letter case matters on
+              GitHub Pages). Anything missing uses the drawn placeholder.
+            </p>
+            {groups.map((g) => (
+              <div key={g.group} className="imgs">
+                <h3>{g.group}</h3>
+                <ul>
+                  {g.items.map((i) => {
+                    const st = assetState(i.path);
+                    const isBroken = st.kind === 'found' && broken.has(i.path);
+                    return (
+                      <li key={i.path} className={st.kind === 'found' && !isBroken ? 'ok' : 'miss'}>
+                        <span className="thumb">
+                          <AssetImg path={i.path} fallback={<Placeholder path={i.path} />} />
+                        </span>
+                        <span className="iinfo">
+                          <b>{i.what}</b>
+                          <code>public/{i.path}</code>
+                        </span>
+                        <span className="istate">
+                          {isBroken
+                            ? "Found, but it won't load"
+                            : st.kind === 'found'
+                              ? 'Found'
+                              : st.kind === 'wrong-case'
+                                ? `Rename ${st.actual.split('/').pop()} to ${i.path.split('/').pop()}`
+                                : 'Missing'}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+            <p className="note">After adding files, refresh this page (or run the build again for the deployed site).</p>
+          </div>
+        </details>
+
+        <div className="card">
+          <h2>This device</h2>
           <p className="sub">
-            {found} of {all.length} found. Drop official PNGs into <code>public/assets</code> using the exact file names below (letter case matters on
-            GitHub Pages). Anything missing uses the drawn placeholder.
+            The site keeps a few things on this device so they're still here next time: who's selected, tonight's adjustments and role requests, the
+            teams on the board, these settings and a copy of the saved games. Never the password or any rating.
           </p>
-          {groups.map((g) => (
-            <div key={g.group} className="imgs">
-              <h3>{g.group}</h3>
-              <ul>
-                {g.items.map((i) => {
-                  const st = assetState(i.path);
-                  const isBroken = st.kind === 'found' && broken.has(i.path);
-                  return (
-                    <li key={i.path} className={st.kind === 'found' && !isBroken ? 'ok' : 'miss'}>
-                      <span className="thumb">
-                        <AssetImg path={i.path} fallback={<Placeholder path={i.path} />} />
-                      </span>
-                      <span className="iinfo">
-                        <b>{i.what}</b>
-                        <code>public/{i.path}</code>
-                      </span>
-                      <span className="istate">
-                        {isBroken
-                          ? "Found, but it won't load"
-                          : st.kind === 'found'
-                            ? 'Found'
-                            : st.kind === 'wrong-case'
-                              ? `Rename ${st.actual.split('/').pop()} to ${i.path.split('/').pop()}`
-                              : 'Missing'}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-          <p className="note">After adding files, refresh this page (or run the build again for the deployed site).</p>
+          <button type="button" className="btn ghost sm ex-forget" onClick={forgetEverything}>
+            Forget everything saved on this device
+          </button>
         </div>
       </div>
     </section>

@@ -22,3 +22,17 @@ export function save(key: string, value: unknown): void {
     /* storage unavailable: carry on without it */
   }
 }
+
+/** Forgets everything this site has saved on this device (selections, settings, lineups and its copy of the records). */
+export function clearSaved(): void {
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k?.startsWith(PREFIX)) keys.push(k);
+    }
+    for (const k of keys) localStorage.removeItem(k);
+  } catch {
+    /* storage unavailable: nothing to forget */
+  }
+}

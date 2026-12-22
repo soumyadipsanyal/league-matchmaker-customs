@@ -90,6 +90,8 @@ npm run check-dist
 - `tests/roster.private.test.ts` checks the rating maths on real players from the roster. It's gitignored because it spells out their ratings.
 - Opening the shipped roster with the real password runs when `ROSTER_PASSWORD` is set.
 
+It also covers what the newer pages work out: the performance score, the sit-out and off-role ledger, the rating check, the player pages, the "Why these teams" notes, the recap text and the `add-game` script. `tests/data.test.ts` checks the shipped data itself: every name in the stats is on the roster, every champion has an icon, every game has a screenshot, each side has its five roles once, and one side's kills never exceed the other's deaths.
+
 ## Images
 
 Official icons are optional. Drop PNGs into `public/assets` with these exact names (letter case matters on GitHub Pages); anything missing shows a drawn placeholder. **Settings → Images** shows what was found.
@@ -131,6 +133,8 @@ Each night is a folder named by its date under `public/assets/history/`, e.g. `p
 
 Put the screenshots in that folder named by game: `game-1.png`, `game-2.jpg`, and so on (`game-2-b.png` adds a second picture to game 2). Anything not starting with `game-` shows under "More from the night". JPGs are much smaller than PNGs, which helps on phones. Then commit and push, or upload them on GitHub with **Add file → Upload files** inside that folder.
 
+Every game that has been typed into the stats file (see Stats, below) shows its full scoreboard here, for both sides: each player's champion, K/D/A, CS, gold, damage to champions and vision, the team totals and the objectives. While the ratings are unlocked it also shows each player's performance score, described under Stats. A game that only has a saved lineup shows that until its scoreboard is typed in. **Copy recap** at the top of a night copies its results and bests as plain text for the group chat.
+
 ## Stats
 
 The **Stats** tab shows gol.gg-style player and champion tables (games, win rate, KDA, average kills/deaths/assists, CS and gold per minute, kill participation, damage and gold share, damage taken share, damage per minute, average damage to turrets, vision per minute, first bloods, quadra and penta kills) built from `src/data/match-stats.json`. It opens on a short version (games, win rate, KDA, average kills, deaths and assists, CS per minute, kill participation, damage per minute and champions played); **Click here to view full extended version** beside the heading shows every column, and the choice is remembered on that device. Pick a role (Top, Jungle, Mid, ADC, Support) to see only the games each player spent in that role; **All roles** shows the totals. Support leaves out CS per minute and turret damage; in the full version, Jungle adds the objectives the jungler's team took per game (drakes, void grubs, heralds, barons, Elder dragons). Each game in that file lists the duration, the winning side and, for each player, the champion, role, K/D/A, CS, gold and, if the scoreboard shows them, damage to champions, vision score, damage to turrets, damage taken, largest multi-kill (`multi`, 4 = quadra, 5 = penta) and whether they got first blood (`firstBlood`; the stats tab marks the killer only):
@@ -147,6 +151,43 @@ The **Stats** tab shows gol.gg-style player and champion tables (games, win rate
 `objectives` (optional) comes from the scoreboard's **Bans + objectives** icons, in this order: towers, inhibitors, barons, dragons, Rift Heralds, void grubs. The dragon count includes any Elder, and the scoreboard doesn't say which were Elder, so `elders` is filled in by hand (it can only happen after a team has taken four dragons).
 
 In the players table, gold, silver and bronze stars mark the top three in each stat among players with at least 3 games (at least 2 in the chosen role when a role is picked; everyone else still shows, without stars) (not games or win rate; fewest for average deaths; ties share a star, and a zero never earns one); Quadras and Pentas only give gold, to everyone tied on the most. Under the tables, **Records** shows the best single game for each stat (every stat except games, win rate, first blood and quadra kills), who did it and on which champion; ties all count, and it follows the night and role picked above. `npm test` checks the file is well formed. Stats that need the game's timeline (gold difference at 15, first blood) can't come from the post-game scoreboard, so they aren't tracked.
+
+### Adding a game
+
+`npm run add-game -- game.json` adds one game to `src/data/match-stats.json`. The file (any name, kept out of the repo) holds the night's date and one game, written exactly as in the example above:
+
+```json
+{"date": "2026-12-17", "game": {"game": 1, "duration": "31:24", "winner": "blue", "blue": ["...5 players"], "red": ["...5 players"]}}
+```
+
+The game is checked first: every player is on the roster and appears once; every champion has an icon in `public/assets/champions` and is spelt the way it already is in the file; each side has its five roles once; one side's kills are no more than the other's deaths; the game's number is the night's next one; and no field is misspelt. If anything is wrong, nothing is written. Then each side's kills, deaths, assists, gold and damage are printed, to compare with the totals on the scoreboard. `--dry-run` checks without writing, `--replace` overwrites a game that is already there (and refuses if it isn't), and `npm run add-game -- --totals 2026-12-17` prints the totals of a night already in the file. The file keeps its layout, one player per line.
+
+### Player pages
+
+Every player's name on the site links to their own page (`#player/Name`): their record at a glance, the Stats numbers by role, their champions, every game with the player opposite them and the gold difference, who they've played with and against, the records they hold, and their sit-outs and roles as the team maker counts them.
+
+### Rankings and the rating check
+
+With the ratings unlocked, Stats gains a **Rankings** tab, and scores appear in Match history and on the player pages.
+
+- **Score** (0 to 100; 50 is an average game in that role). Each game is compared with every other recorded game in the same role: where it stands among them on KDA, kill participation, damage share, gold share, CS a minute and deaths a minute (for supports: KDA, kill participation, vision a minute and deaths a minute), each counting the same. A player's score is the average of their games, pulled towards 50 while they have few: `50 + (average − 50) × games ÷ (games + 2)`. It only knows what the scoreboard shows; shot-calling, lane pressure and a bad matchup are invisible to it.
+- A player needs 3 games to be ranked (2 in a role when a role is picked), the same as for the stars.
+- **Against the ratings** puts each player's rating and rating rank beside their score rank, with the difference (▲ means the stats place them higher than their rating does) and their **lane edge**: how much higher or lower they were rated than the player opposite them, on average. A good score with a big lane edge was partly an easy lane.
+- **Were the teams fair?** rates every recorded game with today's ratings, in the roles and on the champions actually played, and counts how often the higher-rated side won. Games within 0.5 are too close to call.
+
+The score, the rankings and the ratings show only while unlocked. The score is hidden, not secret: it is worked out in the browser from the public scoreboards, so anyone could redo the sums. The ratings themselves stay encrypted.
+
+## Seeing what the team maker is doing
+
+None of this changes how teams are made; it shows what the team maker already knows and decided.
+
+- **Who sits out** (Tonight, with more than ten picked): who is certain to sit out the next game made, who the remaining places are drawn from, and who can't sit out because they sat out their last game, with everyone's sit-outs so far. It works from the same numbers **Make teams** does.
+- **Last night's players** (Tonight) selects everyone who was at the most recent night on record.
+- **Why these teams** (Teams, under each game): who sits out, any requested roles, who was first in line for a main role, and who is off their main role, whether that is a secondary or an off-role, and how often they've been there lately. It never mentions ratings, so it reads the same locked or unlocked. A player in a role they asked for is tagged **Requested**.
+- **Copy game N** (Teams) copies just the game on screen; **Copy teams** still copies them all.
+- **Sit-outs and off-roles** (Roster): for each player, their nights, games and sit-outs, their games on a main role, a secondary role and an off-role (and where), their last game, and whether they're first in line for a main role or play the next game.
+- **Step by step** (in the footer) lists the order the team maker works in, with the weights read from the code.
+- **Settings → What's loaded** says how much data the site has; **Settings → This device** forgets everything the site saved on that device (who's selected, adjustments, role requests, the teams on the board, settings and its copy of the saved games).
 
 ## How teams are made
 

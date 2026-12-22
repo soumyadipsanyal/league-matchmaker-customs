@@ -1,10 +1,12 @@
+import '../styles/organiser.css';
 import { andList, fmt, plural } from '../lib/format.ts';
-import { ROLES, ROLE_SHORT, ROLE_NAME } from '../lib/roles.ts';
+import { ROLES, ROLE_SHORT, ROLE_NAME, roleWord } from '../lib/roles.ts';
 import type { PublicPlayer } from '../lib/roster.ts';
 import type { GameView, Placement, TeamsGame } from '../lib/teams.ts';
 import type { Slot } from '../engine/rating.ts';
 import { ChampIcon, RoleIcon } from './Icons.tsx';
 import type { Adjustments } from '../lib/adjust.ts';
+import type { RoleLocks } from '../lib/locks.ts';
 
 interface Props {
   game: TeamsGame;
@@ -13,6 +15,8 @@ interface Props {
   champName: (p: Placement) => string;
   /** Tonight's adjustments the teams were made with. */
   adjust?: Adjustments;
+  /** Requested roles the teams were made with: whoever is in theirs is marked. */
+  locks?: RoleLocks;
 }
 
 type Flag = { kind: 'champ' | 'unlisted' | 'notset' | 'off'; text: string };
@@ -29,7 +33,18 @@ function flagFor(p: Placement, slot: Slot | null, pub: PublicPlayer | undefined,
   return null;
 }
 
-function Who({ p, slot, pub, champ, side, adj }: { p: Placement; slot: Slot | null; pub?: PublicPlayer; champ: string | null; side: 'b' | 'r'; adj: number }) {
+interface WhoProps {
+  p: Placement;
+  slot: Slot | null;
+  pub?: PublicPlayer;
+  champ: string | null;
+  side: 'b' | 'r';
+  adj: number;
+  /** In the role they asked for tonight. */
+  requested: boolean;
+}
+
+function Who({ p, slot, pub, champ, side, adj, requested }: WhoProps) {
   const flag = flagFor(p, slot, pub, champ);
   return (
     <div className={`pl ${side}`}>
@@ -41,6 +56,11 @@ function Who({ p, slot, pub, champ, side, adj }: { p: Placement; slot: Slot | nu
           </span>
         )}
       </b>
+      {requested && (
+        <small className="og-req" title={`Asked for ${roleWord(p.role)} tonight`}>
+          Requested
+        </small>
+      )}
       {flag &&
         (flag.kind === 'champ' && p.champ ? (
           <small className="ch">
@@ -54,7 +74,7 @@ function Who({ p, slot, pub, champ, side, adj }: { p: Placement; slot: Slot | nu
   );
 }
 
-export function FaceOff({ game, view, pub, champName, adjust = {} }: Props) {
+export function FaceOff({ game, view, pub, champName, adjust = {}, locks = {} }: Props) {
   const all = [...game.blue, ...game.red];
   const notSet = all.filter((p) => (pub.get(p.name)?.roles.length ?? 1) === 0).map((p) => p.name);
   const unlisted = all
@@ -101,7 +121,15 @@ export function FaceOff({ game, view, pub, champName, adjust = {} }: Props) {
           const rs = view ? view.red[k] : null;
           return (
             <div className="fo-r" key={r}>
-              <Who p={b} slot={bs} pub={pub.get(b.name)} champ={b.champ ? champName(b) : null} side="b" adj={adjust[b.name] ?? 0} />
+              <Who
+                p={b}
+                slot={bs}
+                pub={pub.get(b.name)}
+                champ={b.champ ? champName(b) : null}
+                side="b"
+                adj={adjust[b.name] ?? 0}
+                requested={locks[b.name] === b.role}
+              />
               {bs && <div className="nb b">{fmt(bs.value)}</div>}
               {bs && (
                 <div className="br b">
@@ -118,7 +146,15 @@ export function FaceOff({ game, view, pub, champName, adjust = {} }: Props) {
                 </div>
               )}
               {rs && <div className="nb r">{fmt(rs.value)}</div>}
-              <Who p={rd} slot={rs} pub={pub.get(rd.name)} champ={rd.champ ? champName(rd) : null} side="r" adj={adjust[rd.name] ?? 0} />
+              <Who
+                p={rd}
+                slot={rs}
+                pub={pub.get(rd.name)}
+                champ={rd.champ ? champName(rd) : null}
+                side="r"
+                adj={adjust[rd.name] ?? 0}
+                requested={locks[rd.name] === rd.role}
+              />
             </div>
           );
         })}

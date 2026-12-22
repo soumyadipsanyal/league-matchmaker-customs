@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FaceOff } from '../components/FaceOff.tsx';
 import { RiftBoard } from '../components/RiftBoard.tsx';
+import { TeamNotes } from '../components/TeamNotes.tsx';
+import { copyText } from '../lib/clipboard.ts';
 import { plural } from '../lib/format.ts';
 import { ROLES, ROLE_NAME } from '../lib/roles.ts';
 import type { Player, PublicPlayer } from '../lib/roster.ts';
@@ -33,32 +35,27 @@ interface Props {
   onSave: () => void;
 }
 
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    // Older browsers or plain http: fall back to a hidden textarea.
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.setAttribute('readonly', '');
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    let ok = false;
-    try {
-      ok = document.execCommand('copy');
-    } catch {
-      ok = false;
-    }
-    ta.remove();
-    return ok;
+/** Copies some text, and says for a moment whether it worked. Each button keeps its own feedback. */
+function CopyButton({ label, text, className }: { label: string; text: () => string; className: string }) {
+  const [copied, setCopied] = useState<'' | 'ok' | 'fail'>('');
+  const timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  async function copy() {
+    const ok = await copyText(text());
+    setCopied(ok ? 'ok' : 'fail');
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setCopied(''), 2500);
   }
+
+  return (
+    <button type="button" className={className} onClick={copy}>
+      {copied === 'ok' ? 'Copied' : copied === 'fail' ? "Couldn't copy" : label}
+    </button>
+  );
 }
 
 export function TeamsScreen({ teams, pub, rated, drop, gameIndex, onGame, onShuffle, busy, notice, organiser, savedAs, nextSave, saveStatus, onSave }: Props) {
-  const [copied, setCopied] = useState<'' | 'ok' | 'fail'>('');
   const game = teams?.games[Math.min(gameIndex, teams.games.length - 1)] ?? null;
   const view = game && rated ? gameView(game, rated, drop, teams?.adjust) : null;
   const name = (p: Placement) => (p.champ ? champName(pub, p.name, p.champ) : '');
@@ -68,13 +65,6 @@ export function TeamsScreen({ teams, pub, rated, drop, gameIndex, onGame, onShuf
     ? `Game ${gameIndex + 1} on the board. ` +
       ROLES.map((r, k) => `${ROLE_NAME[r]}: ${game.blue[k].name} for blue, ${game.red[k].name} for red`).join('. ')
     : "Summoner's Rift board, waiting for teams";
-
-  async function copy() {
-    if (!teams) return;
-    const ok = await copyText(teamsToText(teams, pub));
-    setCopied(ok ? 'ok' : 'fail');
-    window.setTimeout(() => setCopied(''), 2500);
-  }
 
   return (
     <section className="band">
@@ -106,11 +96,18 @@ export function TeamsScreen({ teams, pub, rated, drop, gameIndex, onGame, onShuf
                     </div>
                   </div>
                 </div>
-                <FaceOff game={game} view={view} pub={pub} champName={name} adjust={teams.adjust} />
+                <FaceOff game={game} view={view} pub={pub} champName={name} adjust={teams.adjust} locks={teams.locks} />
                 <div className="act">
-                  <button type="button" className="btn" onClick={copy}>
-                    {copied === 'ok' ? 'Copied' : copied === 'fail' ? "Couldn't copy" : 'Copy teams'}
-                  </button>
+                  <CopyButton label="Copy teams" className="btn" text={() => teamsToText(teams, pub)} />
+                  {teams.games.length > 1 && (
+                    // Keyed by game, so "Copied" never shows for a game that wasn't.
+                    <CopyButton
+                      key={gameIndex}
+                      label={`Copy game ${gameIndex + 1}`}
+                      className="btn ghost"
+                      text={() => teamsToText(teams, pub, gameIndex)}
+                    />
+                  )}
                   <button type="button" className="btn ghost" onClick={onShuffle} disabled={busy}>
                     {busy ? 'Shuffling…' : 'Shuffle'}
                   </button>
@@ -132,8 +129,12 @@ export function TeamsScreen({ teams, pub, rated, drop, gameIndex, onGame, onShuf
                   </p>
                 )}
                 <p className="note" aria-live="polite">
-                  {notice || 'Copy teams copies every game as plain text for the group chat, without ratings.'}
+                  {notice ||
+                    (teams.games.length > 1
+                      ? 'Copy teams copies every game as plain text for the group chat; Copy game copies just the one on screen. Neither includes ratings.'
+                      : 'Copy teams copies every game as plain text for the group chat, without ratings.')}
                 </p>
+                <TeamNotes teams={teams} gameIndex={gameIndex} pub={pub} />
               </>
             ) : (
               <div className="pre">

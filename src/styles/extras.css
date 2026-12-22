@@ -1,0 +1,104 @@
+/* Small additions for the roster's sit-outs table, Settings and the footer.
+   This may load before styles.css, so anything overriding it needs the more specific selector. */
+
+/* ---------- roster: sit-outs and off-roles ---------- */
+.ex-ledger {
+  margin-top: 44px;
+}
+/* On the splash art, like the page's main heading and sub line */
+.ex-ledger h2,
+.ex-ledger .ex-under {
+  text-shadow:
+    0 1px 3px rgba(1, 10, 19, 0.95),
+    0 0 14px rgba(1, 10, 19, 0.9);
+}
+.ex-ledger .ex-under {
+  margin-top: 10px;
+  max-width: 80ch;
+  color: #cfc6b3;
+}
+.ex-roles,
+.ex-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ex-roles {
+  gap: 12px;
+}
+.ex-next {
+  display: block;
+  color: var(--ink);
+}
+
+/* ---------- settings ---------- */
+.settings .ex-fold {
+  border-radius: 18px;
+  /* .settings is a flex column: never squash the card */
+  flex: none;
+}
+.settings .ex-fold > .nbody {
+  padding-top: 14px;
+}
+.ex-facts {
+  margin: 0;
+  padding-left: 20px;
+}
+/* The label is too long for one line on a narrow phone, so it may wrap. */
+.card .btn.ex-forget {
+  align-self: flex-start;
+  max-width: 100%;
+  padding-block: 8px;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+/* ---------- footer: how teams are made, step by step ---------- */
+.ex-steps {
+  margin-top: 12px;
+  max-width: 62ch;
+  color: var(--mute);
+}
+.ex-steps > summary {
+  width: fit-content;
+  padding: 8px 0;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+.ex-steps > summary:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+}
+.ex-steps ol {
+  margin: 4px 0 0;
+  padding-left: 22px;
+}
+.ex-steps li + li {
+  margin-top: 10px;
+}
+.ex-steps b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.ex-score {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.ex-score th,
+.ex-score td {
+  padding: 5px 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+}
+.ex-score td {
+  padding-left: 16px;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--ink);
+}

@@ -1,9 +1,19 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ChampIcon, RoleIcon } from '../components/Icons.tsx';
+import { Ledger } from '../components/Ledger.tsx';
+import { PlayerLink } from '../components/PlayerLink.tsx';
+import statsData from '../data/match-stats.json';
+import sitOutData from '../data/sitout-history.json';
 import { baseRating, roleRating, roleSteps } from '../engine/rating.ts';
 import { andList, fmt, stepsText } from '../lib/format.ts';
+import { ledger } from '../lib/ledger.ts';
+import type { RecordsFile, SitOutHistory } from '../lib/records.ts';
 import { ROLES, ROLE_NAME, ROLE_SHORT, roleWord, type Role } from '../lib/roles.ts';
 import { oneTrickChamps, type Player, type PublicPlayer } from '../lib/roster.ts';
+import type { StatsFile } from '../lib/stats.ts';
+
+const STATS = statsData as StatsFile;
+const SITOUTS = sitOutData as SitOutHistory;
 
 type SortKey = 'main' | 'name' | 'ot' | Role;
 interface Sort {
@@ -15,11 +25,14 @@ interface Props {
   players: PublicPlayer[];
   rated: Map<string, Player> | null;
   drop: number;
+  /** The saved games, for the sit-outs and off-roles table. */
+  records: RecordsFile;
 }
 
 const SORT_LABEL = (k: SortKey) => (k === 'main' ? 'main rating' : k === 'name' ? 'name' : k === 'ot' ? 'one-trick' : ROLE_NAME[k].toLowerCase());
 
-export function RosterScreen({ players, rated, drop }: Props) {
+export function RosterScreen({ players, rated, drop, records }: Props) {
+  const ledgerRows = useMemo(() => ledger(records, STATS, SITOUTS, players), [records, players]);
   const unlocked = Boolean(rated);
   const [sort, setSort] = useState<Sort>({ key: 'main', desc: true });
   const key = !unlocked && (sort.key === 'main' || sort.key === 'ot') ? { key: 'name' as SortKey, desc: false } : sort;
@@ -134,7 +147,7 @@ export function RosterScreen({ players, rated, drop }: Props) {
                 return (
                   <tr key={p.name}>
                     <th scope="row">
-                      {p.name}
+                      <PlayerLink name={p.name} />
                       {p.topPool && (
                         <span className="pooltag" title={`Top-lane pool ${p.topPool}: in top lane, only faces someone from the same pool`}>
                           Top {p.topPool}
@@ -189,6 +202,7 @@ export function RosterScreen({ players, rated, drop }: Props) {
             </tbody>
           </table>
         </div>
+        <Ledger rows={ledgerRows} />
       </div>
     </section>
   );

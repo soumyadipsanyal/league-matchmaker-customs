@@ -343,6 +343,23 @@ input:focus-visible {
   color: var(--mute);
 }
 
+/* A player's name linking to their page: reads as plain text until pointed at */
+.plink {
+  color: inherit;
+  text-decoration: none;
+  border-radius: 3px;
+}
+.plink:hover {
+  color: var(--gold-hi);
+  text-decoration: underline;
+  text-decoration-color: var(--sand);
+  text-underline-offset: 3px;
+}
+.plink:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
 /* ---------- buttons ---------- */
 .btn {
   min-height: 48px;

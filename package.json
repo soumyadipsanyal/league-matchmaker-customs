@@ -13,6 +13,7 @@
     "encrypt-roster": "tsx scripts/encrypt-roster.ts",
     "check-dist": "tsx scripts/check-dist.ts",
     "verify": "npm run build && npm test && npm run check-dist",
+    "add-game": "tsx scripts/add-game.ts",
     "set-save-token": "tsx scripts/set-save-token.ts"
   },
   "dependencies": {

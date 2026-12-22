@@ -1,11 +1,15 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import statsData from '../data/match-stats.json';
 import { ChampIcon, RoleIcon } from '../components/Icons.tsx';
+import { PlayerLink } from '../components/PlayerLink.tsx';
+import { Rankings } from '../components/Rankings.tsx';
 import { plural } from '../lib/format.ts';
 import { gameDate, nightLabel } from '../lib/history.ts';
 import { load, save } from '../lib/storage.ts';
 import { medals, minGamesForStars, type Medal } from '../lib/medals.ts';
 import { ROLES, ROLE_NAME, ROLE_SHORT, roleWord, type Role } from '../lib/roles.ts';
+import type { Player } from '../lib/roster.ts';
+import { RECORD_INFO, dec1, dec2, int, pct, thou, type Fmt } from '../lib/statformat.ts';
 import {
   aggregate,
   champKey,
@@ -23,13 +27,7 @@ import {
 const STATS = statsData as StatsFile;
 const NIGHTS = [...STATS.nights].sort((a, b) => b.date.localeCompare(a.date));
 
-type View = 'players' | 'champs';
-type Fmt = (v: number | null) => string;
-const pct: Fmt = (v) => (v === null ? '–' : `${Math.round(v * 100)}%`);
-const dec1: Fmt = (v) => (v === null ? '–' : v.toFixed(1));
-const dec2: Fmt = (v) => (v === null ? '–' : v.toFixed(2));
-const int: Fmt = (v) => (v === null ? '–' : String(Math.round(v)));
-const thou: Fmt = (v) => (v === null ? '–' : Math.round(v).toLocaleString('en-GB'));
+type View = 'players' | 'champs' | 'rankings';
 
 interface Col<R> {
   key: string;
@@ -97,23 +95,6 @@ function colsFor<R extends PlayerRow | ChampRow>(cols: Col<R>[], role: Role | 'a
   return out;
 }
 
-/** How each single-game record is named and shown. */
-const RECORD_INFO: Record<RecordKey, { label: string; fmt: Fmt }> = {
-  kda: { label: 'Highest KDA', fmt: dec1 },
-  kills: { label: 'Most kills', fmt: int },
-  deaths: { label: 'Most deaths', fmt: int },
-  assists: { label: 'Most assists', fmt: int },
-  csm: { label: 'Highest CSM', fmt: dec1 },
-  gpm: { label: 'Highest GPM', fmt: int },
-  kp: { label: 'Highest KP%', fmt: pct },
-  dmgShare: { label: 'Highest DMG%', fmt: pct },
-  goldShare: { label: 'Highest Gold%', fmt: pct },
-  dtShare: { label: 'Highest DT%', fmt: pct },
-  dpm: { label: 'Highest DPM', fmt: int },
-  turretDmg: { label: 'Most turret damage', fmt: thou },
-  vspm: { label: 'Highest VSPM', fmt: dec2 },
-  penta: { label: 'Penta kill', fmt: int },
-};
 const NOT_FOR_SUPPORT_RECORDS = new Set<RecordKey>(['csm', 'turretDmg']);
 /** Holders shown on a card before "+N more". */
 const MAX_HOLDERS = 3;
@@ -270,7 +251,7 @@ function Table<R>({ rows, cols, first, firstLabel, extra, extraLabel, stars = fa
           {sorted.map((r) => (
             <tr key={first(r)}>
               <th scope="row" className="sticky">
-                {firstLabel === 'Champion' ? <Champ name={first(r)} /> : first(r)}
+                {firstLabel === 'Champion' ? <Champ name={first(r)} /> : <PlayerLink name={first(r)} />}
               </th>
               {cols.map((c) => {
                 const v = c.value(r);
@@ -291,8 +272,16 @@ function Table<R>({ rows, cols, first, firstLabel, extra, extraLabel, stars = fa
   );
 }
 
-export function StatsScreen() {
-  const [view, setView] = useState<View>('players');
+interface Props {
+  /** The unlocked roster; null while the ratings are locked. */
+  rated: Map<string, Player> | null;
+  drop: number;
+}
+
+export function StatsScreen({ rated, drop }: Props) {
+  const [picked, setView] = useState<View>('players');
+  // Rankings show ratings, so locking them falls back to Players.
+  const view = picked === 'rankings' && !rated ? 'players' : picked;
   const [night, setNight] = useState<string>('all');
   const [role, setRole] = useState<Role | 'all'>('all');
   const nights = useMemo(() => (night === 'all' ? NIGHTS : NIGHTS.filter((n) => n.date === night)), [night]);
@@ -309,11 +298,11 @@ export function StatsScreen() {
 
   return (
     <section className="band">
-      <div className={full ? 'wrap wide' : 'wrap'}>
+      <div className={full || view === 'rankings' ? 'wrap wide' : 'wrap'}>
         <div className="sec-head">
           <div className="stathead">
             <h1>Stats</h1>
-            {NIGHTS.length > 0 && (
+            {NIGHTS.length > 0 && view !== 'rankings' && (
               <button type="button" className="btn fullbtn" aria-pressed={full} onClick={toggleFull}>
                 {full ? 'Back to the short version' : 'Click here to view full extended version'}
               </button>
@@ -338,6 +327,11 @@ export function StatsScreen() {
                 <button type="button" className="tab" aria-pressed={view === 'champs'} onClick={() => setView('champs')}>
                   Champions
                 </button>
+                {rated && (
+                  <button type="button" className="tab" aria-pressed={view === 'rankings'} onClick={() => setView('rankings')}>
+                    Rankings
+                  </button>
+                )}
               </div>
               <label className="pick">
                 <span>Nights</span>
@@ -372,7 +366,7 @@ export function StatsScreen() {
                   </button>
                 ))}
               </div>
-              {role !== 'all' ? (
+              {view === 'rankings' ? null : role !== 'all' ? (
                 <p className="note rolenote">
                   Only the games each player spent at {roleName}. KP%, DMG% and Gold% still compare with their whole team.
                 </p>
@@ -397,7 +391,9 @@ export function StatsScreen() {
                 {role === 'all' ? ' that count towards that stat (support games for VSPM, the rest for most others).' : ` at ${roleName}.`}
               </p>
             )}
-            {view === 'players' && data.players.length === 0 ? (
+            {view === 'rankings' && rated ? (
+              <Rankings allNights={NIGHTS} nights={nights} role={role === 'all' ? null : role} rated={rated} drop={drop} />
+            ) : view === 'players' && data.players.length === 0 ? (
               <p className="note">Nobody has played {roleName} in these games yet.</p>
             ) : view === 'champs' && data.champs.length === 0 ? (
               <p className="note">No champions played at {roleName} in these games yet.</p>
@@ -431,7 +427,15 @@ export function StatsScreen() {
                 first={(r) => r.champ}
                 firstLabel="Champion"
                 extraLabel="Played by"
-                extra={(r) => r.players.map(([p, n]) => (n > 1 ? `${p} ×${n}` : p)).join(', ')}
+                extra={(r) =>
+                  r.players.map(([p, n], i) => (
+                    <Fragment key={p}>
+                      {i > 0 && ', '}
+                      <PlayerLink name={p} />
+                      {n > 1 && ` ×${n}`}
+                    </Fragment>
+                  ))
+                }
               />
             )}
             <Records nights={nights} role={role} />

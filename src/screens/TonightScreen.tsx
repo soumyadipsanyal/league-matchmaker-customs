@@ -1,9 +1,12 @@
+import '../styles/organiser.css';
 import { useState } from 'react';
 import { ADJUST_MAX, ADJUST_STEP, type Adjustments } from '../lib/adjust.ts';
 import { andList, fmt, plural } from '../lib/format.ts';
+import { sitOutOutlook } from '../lib/ledger.ts';
 import { fullRoles, type RoleLocks } from '../lib/locks.ts';
 import { ROLES, ROLE_NAME, roleWord, type Role } from '../lib/roles.ts';
 import { oneTrickChamps, otId, type Player, type PublicPlayer } from '../lib/roster.ts';
+import { sitOutSentences } from '../lib/teamnotes.ts';
 import { ChampIcon, RoleIcon } from '../components/Icons.tsx';
 
 interface Props {
@@ -43,13 +46,20 @@ interface Props {
   onLock: (name: string, role: Role) => void;
   onUnlockRole: (name: string) => void;
   onClearLocks: () => void;
+  /** What the next Make teams will draw the sit-outs from. */
+  sitOut: { past: Record<string, number>; tonight?: { satOut: Record<string, number>; lastOut: string[] } };
+  /** Who was at the most recent night on record, for picking the same players again; null if there is none. */
+  lastNight: { label: string; names: string[] } | null;
+  /** Replaces the selection with these players. */
+  onPick: (names: string[]) => void;
   onMake: () => void;
 }
 
 export function TonightScreen(props: Props) {
-  const { players, rated, selected, ots, games, busy, adjust } = props;
+  const { players, rated, selected, ots, games, busy, adjust, sitOut, lastNight } = props;
   const [adjOpen, setAdjOpen] = useState(false);
   const [lockOpen, setLockOpen] = useState(false);
+  const [outOpen, setOutOpen] = useState(false);
   const [lockName, setLockName] = useState('');
   const [lockRole, setLockRole] = useState<Role | ''>('');
   const locks = props.locks;
@@ -69,6 +79,16 @@ export function TonightScreen(props: Props) {
   const count = players.filter((p) => selected.has(p.name)).length;
   const short = Math.max(0, 10 - count);
   const allowedCount = players.reduce((n, p) => n + (selected.has(p.name) ? oneTrickChamps(p).filter((o) => ots.has(otId(p.name, o.key))).length : 0), 0);
+
+  // Who is in line to sit out the next game made. Whoever sat out their last game goes to the end of the list.
+  const outlook = sitOutOutlook(
+    inTonight.map((p) => p.name),
+    sitOut.past,
+    sitOut.tonight,
+  );
+  const line = [...outlook.order.filter((e) => !e.safe), ...outlook.order.filter((e) => e.safe)];
+  const outTonight = line.some((e) => e.tonight > 0);
+  const lastNightIn = lastNight !== null && lastNight.names.length === selected.size && lastNight.names.every((n) => selected.has(n));
 
   let msg = '';
   if (short > 0) msg = `Pick ${plural(short, 'more player')} to make teams.`;
@@ -95,6 +115,17 @@ export function TonightScreen(props: Props) {
               <button type="button" className="btn ghost sm" onClick={props.onClear} disabled={count === 0}>
                 Clear
               </button>
+              {lastNight && (
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  onClick={() => props.onPick(lastNight.names)}
+                  disabled={lastNightIn}
+                  title={`Select the ${lastNight.names.length} who were at ${lastNight.label}`}
+                >
+                  Last night's players
+                </button>
+              )}
             </div>
           </div>
           <p className="rolesnote">
@@ -372,6 +403,38 @@ export function TonightScreen(props: Props) {
               </div>
             )}
           </details>
+          {outlook.perGame > 0 && (
+            <details className="night adjust" open={outOpen} onToggle={(e) => setOutOpen(e.currentTarget.open)}>
+              <summary>
+                <span className="nt">Who sits out</span>
+                <span className="nmeta">
+                  {outlook.perGame} {outlook.perGame === 1 ? 'sits' : 'sit'} out each game
+                </span>
+                <svg className="gl chev" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              {outOpen && (
+                <div className="nbody">
+                  <p>{sitOutSentences(outlook).join(' ')}</p>
+                  <p className="note">Sit-outs {outTonight ? 'so far' : 'on earlier nights'}, next in line first:</p>
+                  <ul className="og-line">
+                    {line.map((e) => (
+                      <li key={e.name}>
+                        <span className="adjname">{e.name}</span>
+                        {e.safe && <span className="adjtag locktag">plays next</span>}
+                        <small>{outTonight ? `${e.tonight} tonight, ${e.past} earlier` : e.past}</small>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="note">
+                    Decided before any teams are made: anyone who sat out their last game plays, then fewest sit-outs tonight, then fewest on
+                    earlier nights, then a fair draw. Ratings play no part. Later games tonight follow the same order.
+                  </p>
+                </div>
+              )}
+            </details>
+          )}
         </div>
       </section>
       <div className="actionbar">

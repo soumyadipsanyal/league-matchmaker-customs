@@ -17,6 +17,7 @@ import { cleanLocks, type RoleLocks } from './lib/locks.ts';
 import { backgroundFiles } from './lib/assets.ts';
 import { markNightDone, readRecords, saveGame, SaveError, type SaveTarget } from './lib/github.ts';
 import { nightLabel } from './lib/history.ts';
+import { attendance } from './lib/ledger.ts';
 import { decryptJson, WrongPasswordError } from './lib/lock.ts';
 import {
   currentNight,
@@ -36,11 +37,13 @@ import {
 } from './lib/records.ts';
 import type { StatsFile } from './lib/stats.ts';
 import { mergeRoster, type LockedRosterFile, type SecretRoster } from './lib/roster.ts';
+import { playerFromHash } from './lib/routes.ts';
 import type { SaveLockFile, SaveSecret } from './lib/savelock.ts';
 import { unscrambleJson } from './lib/scramble.ts';
 import { load, save } from './lib/storage.ts';
 import { validTeams, type Teams } from './lib/teams.ts';
 import { HistoryScreen } from './screens/HistoryScreen.tsx';
+import { PlayerScreen } from './screens/PlayerScreen.tsx';
 import { RosterScreen } from './screens/RosterScreen.tsx';
 import { StatsScreen } from './screens/StatsScreen.tsx';
 import { SettingsScreen } from './screens/SettingsScreen.tsx';
@@ -89,9 +92,12 @@ interface SavedSelection {
   useRecord?: boolean;
 }
 
-function readScreen(): Screen | null {
+/** The screen in the address, and the player if it's a player's page ("#player/Darky"). */
+function readRoute(): { screen: Screen; player: string | null } | null {
+  const player = playerFromHash(window.location.hash);
+  if (player !== null) return { screen: 'player', player };
   const h = window.location.hash.replace(/^#\/?/, '');
-  return SCREENS.some((s) => s.id === h) ? (h as Screen) : null;
+  return SCREENS.some((s) => s.id === h) ? { screen: h as Screen, player: null } : null;
 }
 
 function initialSelection() {
@@ -135,7 +141,9 @@ const withTimeout = <T,>(p: Promise<T>, ms: number) =>
 const RANDOM_BACKGROUND = backgroundFiles.length ? backgroundFiles[Math.floor(Math.random() * backgroundFiles.length)] : null;
 
 export function App() {
-  const [screen, setScreen] = useState<Screen>(() => readScreen() ?? 'tonight');
+  const [screen, setScreen] = useState<Screen>(() => readRoute()?.screen ?? 'tonight');
+  /** Whose page is open, on the player screen. */
+  const [profile, setProfile] = useState<string | null>(() => readRoute()?.player ?? null);
   const [unlocked, setUnlocked] = useState(false);
   /** Set when the master password was used: the organiser's save token (or null if not set up). */
   const [organiser, setOrganiser] = useState<{ token: string | null } | null>(null);
@@ -179,12 +187,27 @@ export function App() {
   // Each player's own last game (played or sat out), across nights; tonight's saved games only with "Use today's match record".
   const pastGames = useMemo(() => knownGames(records, STATS_FILE), [records]);
   const historyNow = useMemo(() => playerHistory(useRecord ? pastGames : pastGames.filter((g) => g.date !== today), MAINS), [pastGames, useRecord, today]);
+  // What the next Make teams will draw the sit-outs from, for the "Who sits out" outlook: the same numbers make() passes on.
+  const sitOut = useMemo(
+    () => ({
+      past: pastSitOuts(records, SITOUT_HISTORY, today),
+      tonight: useRecord ? { satOut: todayState.satOut, lastOut: historyNow.lastOut } : madeThisVisit ? undefined : { satOut: {}, lastOut: historyNow.lastOut },
+    }),
+    [records, today, useRecord, madeThisVisit, todayState, historyNow],
+  );
+  // Who was at the most recent night on record, for picking the same players again.
+  const lastNight = useMemo(() => {
+    const night = attendance(records, STATS_FILE, SITOUT_HISTORY, PUBLIC)[0];
+    const names = night?.names.filter((n) => NAMES.has(n)) ?? [];
+    return night && names.length ? { label: nightLabel(night.date), names } : null;
+  }, [records]);
 
   useEffect(() => {
     const onHash = () => {
-      const s = readScreen();
-      if (s) {
-        setScreen(s);
+      const r = readRoute();
+      if (r) {
+        setScreen(r.screen);
+        setProfile(r.player);
         window.scrollTo({ top: 0 });
       }
     };
@@ -494,6 +517,9 @@ export function App() {
               })
             }
             onClearLocks={() => setLocks({})}
+            sitOut={sitOut}
+            lastNight={lastNight}
+            onPick={(names) => setSelected(new Set(names.filter((n) => NAMES.has(n))))}
             onMake={make}
           />
         )}
@@ -519,12 +545,13 @@ export function App() {
             onSave={saveShown}
           />
         )}
-        {screen === 'history' && <HistoryScreen records={records} />}
-        {screen === 'stats' && <StatsScreen />}
-        {screen === 'roster' && <RosterScreen players={PUBLIC} rated={rated} drop={drop} />}
+        {screen === 'history' && <HistoryScreen records={records} unlocked={unlocked} />}
+        {screen === 'stats' && <StatsScreen rated={rated} drop={drop} />}
+        {screen === 'player' && <PlayerScreen name={profile ?? ''} players={PUBLIC} rated={rated} drop={drop} records={records} />}
+        {screen === 'roster' && <RosterScreen players={PUBLIC} rated={rated} drop={drop} records={records} />}
         {screen === 'settings' && <SettingsScreen players={PUBLIC} drop={drop} onDrop={setDrop} background={background} onBackground={setBackground} />}
       </main>
-      <Footer />
+      <Footer drop={drop} />
       <UnlockDialog open={dialog} onClose={() => setDialog(false)} onUnlock={unlock} />
     </>
   );

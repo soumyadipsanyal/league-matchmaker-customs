@@ -1,0 +1,85 @@
+/* Stats: the Rankings view and its "Were the teams fair?" card. The tables
+   themselves are the stats tables (.rt.st); this only adds what's new. */
+.rk-note {
+  max-width: 110ch;
+  margin: 0 0 10px;
+}
+/* the player's name is the second column here, after the rank */
+.rt.st.rankt thead th.sticky {
+  text-align: left;
+}
+.rt.st.rankt thead tr:last-child th:first-child:not(.sticky) {
+  text-align: center;
+}
+.rt.st.rankt thead td {
+  padding: 0;
+}
+.rt.st.rankt thead th.rk-group {
+  padding: 8px 8px 0;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sand);
+}
+/* the comparison with the ratings, set apart from the stats */
+.rt.st.rankt .rk-edge {
+  border-left: 2px solid var(--sand);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+/* the score, with a thin bar under it out of 100 */
+.rt.st.rankt td.rk-score {
+  min-width: 64px;
+  font-weight: 700;
+}
+.rk-bar {
+  display: block;
+  height: 3px;
+  margin-top: 3px;
+  border-radius: 2px;
+  background: rgba(240, 230, 210, 0.12);
+  overflow: hidden;
+}
+.rk-bar i {
+  display: block;
+  height: 100%;
+  background: var(--sand);
+}
+.rk-best {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* too few games to be ranked (not opacity on the row: columns would show through the pinned name) */
+.rankt .unranked th,
+.rankt .unranked td {
+  color: var(--mute);
+}
+.rankt .unranked .rk-bar,
+.rankt .unranked .hx {
+  opacity: 0.5;
+}
+.rk-up {
+  color: var(--teal);
+}
+.rk-down {
+  color: var(--warn);
+}
+.rk-blue {
+  color: var(--blue);
+}
+.rk-red {
+  color: var(--red);
+}
+.rk-fair {
+  margin-top: 24px;
+}
+.rk-fair h2,
+.rk-fair p {
+  margin: 0;
+}
+@media (max-width: 640px) {
+  .rt.st.rankt th.rk-when {
+    white-space: normal;
+  }
+}

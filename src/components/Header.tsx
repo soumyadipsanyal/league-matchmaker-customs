@@ -1,5 +1,7 @@
-export type Screen = 'tonight' | 'teams' | 'history' | 'stats' | 'roster' | 'settings';
+/** 'player' is a player's own page: reached from a name, so it has no tab (Stats stays lit). */
+export type Screen = 'tonight' | 'teams' | 'history' | 'stats' | 'roster' | 'settings' | 'player';
 
+/** The tabs, in order. */
 export const SCREENS: { id: Screen; label: string }[] = [
   { id: 'tonight', label: 'Tonight' },
   { id: 'teams', label: 'Teams' },
@@ -39,6 +41,7 @@ interface Props {
 }
 
 export function Header({ screen, unlocked, organiser, onLockClick }: Props) {
+  const lit = screen === 'player' ? 'stats' : screen;
   return (
     <header className="hdr">
       <div className="wrap hdr-row">
@@ -48,7 +51,7 @@ export function Header({ screen, unlocked, organiser, onLockClick }: Props) {
         </a>
         <nav className="nav" aria-label="Screens">
           {SCREENS.map((s) => (
-            <a key={s.id} href={`#${s.id}`} aria-current={screen === s.id ? 'page' : undefined}>
+            <a key={s.id} href={`#${s.id}`} aria-current={lit === s.id ? 'page' : undefined}>
               {s.label}
             </a>
           ))}

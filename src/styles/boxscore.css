@@ -1,0 +1,110 @@
+/* Match history: each game's full scoreboard. The tables build on .rt.st (Stats). */
+.bx {
+  margin-bottom: 12px;
+}
+.bx-sides {
+  display: grid;
+  /* side by side only when both tables fit without scrolling; stacked otherwise */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr));
+  gap: 14px 12px;
+}
+.bx-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-bottom: 6px;
+}
+.bx-head h4 {
+  margin: 0;
+  font: 800 18px/1.1 var(--disp);
+}
+.bx .blue:is(h4, b) {
+  color: var(--blue);
+}
+.bx .red:is(h4, b) {
+  color: var(--red);
+}
+.bx-lost {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mute);
+}
+.bx-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  font-size: 13px;
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+.bx-totals b {
+  color: var(--ink);
+}
+/* the hidden "Role" labels are positioned; keep them inside the scrolling box */
+.bx-side .scroll {
+  position: relative;
+}
+.bx-side.blue.won .scroll {
+  border-color: rgba(74, 154, 249, 0.5);
+}
+.bx-side.red.won .scroll {
+  border-color: rgba(255, 90, 95, 0.5);
+}
+
+/* tighter than the Stats tables, so two fit side by side */
+.bx-table.rt.st {
+  border-spacing: 2px 3px;
+}
+.bx-table.rt.st th,
+.bx-table.rt.st td {
+  padding: 5px;
+  font-size: 14px;
+}
+.bx-table.rt.st thead th {
+  font-size: 13px;
+}
+.bx-table.rt.st .bx-l {
+  text-align: left;
+}
+.bx-table .bx-role {
+  width: 30px;
+  color: var(--mute);
+}
+.bx-table .bx-champ {
+  white-space: nowrap;
+}
+.bx-table.rt.st .bx-score {
+  font-weight: 700;
+  color: var(--gold-hi);
+}
+.bx-player {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px 8px;
+}
+.bx-fb {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--warn);
+}
+.bx-obj {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+.bx-o {
+  white-space: nowrap;
+}
+
+/* the Copy recap button and its note, at the top of a night */
+.bx-recap {
+  margin-top: 12px;
+}
+/* "Sat out" between the box score and the screenshots */
+.bx + .note {
+  margin: -4px 0 12px;
+}
