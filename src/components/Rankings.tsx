@@ -307,8 +307,8 @@ function Fairness({ games, skipped }: { games: RatedGame[]; skipped: number }) {
 }
 
 /**
- * Who the stats say is best, beside what the ratings say. Shows ratings, so
- * it must only be rendered while they're unlocked.
+ * Who the stats say is best, beside what the ratings say. For the organiser
+ * only: it must never be rendered for anyone else.
  */
 export function Rankings({ allNights, nights, role, rated, drop }: {
   /** Every recorded night: a game's score compares with all of them, whatever is picked. */
@@ -341,7 +341,7 @@ export function Rankings({ allNights, nights, role, rated, drop }: {
         pulled towards 50 while they have few games. It only knows what the scoreboard shows.
       </p>
       <p className="note rk-note">
-        Only shown while the ratings are unlocked. A player needs {plural(minGames, 'game')}
+        Only shown when unlocked with the master password. A player needs {plural(minGames, 'game')}
         {at} to be ranked.
       </p>
       {rows.length === 0 ? <p className="note">Nobody has a scored game{at} in these games yet.</p> : <RankTable rows={rows} role={role} />}

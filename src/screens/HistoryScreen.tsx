@@ -102,7 +102,7 @@ function CopyRecap({ night }: { night: StatNight }) {
   );
 }
 
-function Night({ date, saved, done, unlocked }: { date: string; saved: RecordGame[]; done: boolean; unlocked: boolean }) {
+function Night({ date, saved, done, showScores }: { date: string; saved: RecordGame[]; done: boolean; showScores: boolean }) {
   const [open, setOpen] = useState(false);
   const shots = shotsFor(date, manifest);
   const statNight = STATS.nights.find((n) => n.date === date);
@@ -140,7 +140,7 @@ function Night({ date, saved, done, unlocked }: { date: string; saved: RecordGam
                 </h3>
                 {played ? (
                   <>
-                    <BoxScore game={played} lines={LINES.filter((l) => l.date === date && l.game === n)} showScores={unlocked} />
+                    <BoxScore game={played} lines={LINES.filter((l) => l.date === date && l.game === n)} showScores={showScores} />
                     {saved[n - 1] && <SatOut names={saved[n - 1].out} />}
                   </>
                 ) : (
@@ -150,7 +150,7 @@ function Night({ date, saved, done, unlocked }: { date: string; saved: RecordGam
               </section>
             );
           })}
-          {unlocked && recorded.length > 0 && <BoxScoreKey />}
+          {showScores && recorded.length > 0 && <BoxScoreKey />}
           {shots.other.length > 0 && (
             <section className="hgame">
               <h3>More from the night</h3>
@@ -163,7 +163,8 @@ function Night({ date, saved, done, unlocked }: { date: string; saved: RecordGam
   );
 }
 
-export function HistoryScreen({ records, unlocked }: { records: RecordsFile; unlocked: boolean }) {
+/** `showScores` adds the performance scores: for the organiser only. */
+export function HistoryScreen({ records, showScores }: { records: RecordsFile; showScores: boolean }) {
   /** Nights with a screenshot folder, recorded stats or saved games, newest first. */
   const NIGHTS = [...new Set([...historyNights, ...STATS.nights.map((n) => n.date), ...records.nights.map((n) => n.date)])].sort().reverse();
   return (
@@ -186,7 +187,7 @@ export function HistoryScreen({ records, unlocked }: { records: RecordsFile; unl
                 date={d}
                 saved={records.nights.find((n) => n.date === d)?.games ?? []}
                 done={records.nights.find((n) => n.date === d)?.done === true}
-                unlocked={unlocked}
+                showScores={showScores}
               />
             ))}
           </div>

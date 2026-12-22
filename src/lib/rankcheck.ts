@@ -1,8 +1,7 @@
 /**
  * The ratings beside the results, for the Rankings view: who has enough games
  * to be ranked, how the ranking by score compares with the ranking by rating,
- * and the words that go with both. The ratings are secret, so this is only for
- * screens shown once the roster is unlocked.
+ * and the words that go with both. For the organiser's Rankings tab only.
  */
 import { baseRating, roleSteps } from '../engine/rating.ts';
 import { fmt, plural } from './format.ts';

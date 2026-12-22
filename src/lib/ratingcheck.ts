@@ -1,8 +1,7 @@
 /**
  * Were the teams fair, by today's ratings? For each recorded game, each side's
  * ratings are added up in the roles and on the champions actually played, and
- * the favourite is compared with who won. The ratings are secret, so this is
- * only for screens shown once the roster is unlocked.
+ * the favourite is compared with who won. For the organiser's Rankings tab only.
  */
 import { placedSlot } from '../engine/rating.ts';
 import { ROLES, type Role } from './roles.ts';

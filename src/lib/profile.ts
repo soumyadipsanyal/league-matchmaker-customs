@@ -4,8 +4,8 @@
  * (the score) and ledger.ts (nights, sit-outs and roles), so a number here
  * always agrees with the same number elsewhere.
  *
- * The scores, the rank and what's built on them are worked out whether or not
- * the ratings are unlocked; the page decides what to show.
+ * The scores, the rank and what's built on them are worked out for everyone,
+ * but only the organiser may see them; the page decides what to show.
  */
 import { ledger, type LedgerRow } from './ledger.ts';
 import { minGamesForStars } from './medals.ts';

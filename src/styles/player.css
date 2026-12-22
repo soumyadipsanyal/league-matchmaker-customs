@@ -85,7 +85,7 @@
   align-items: start;
 }
 
-/* the tiles at the top: narrower than the record cards they're based on. Five of them, or seven while unlocked, so they stretch to fill whatever row they land in */
+/* the tiles at the top: narrower than the record cards they're based on. Five of them, plus the rating once unlocked and the score for the organiser, so they stretch to fill whatever row they land in */
 .recgrid.pp-tiles {
   display: flex;
   flex-wrap: wrap;

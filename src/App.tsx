@@ -178,6 +178,8 @@ export function App() {
 
   // Screens show numbers only when given this.
   const rated = unlocked ? ROSTER : null;
+  // The performance scores and the Rankings tab are the organiser's alone: the normal password doesn't show them.
+  const showScores = organiser !== null;
   const records = useMemo(() => mergeRecords(BUNDLED_RECORDS, recordsCache), [recordsCache]);
   // Tonight's night: carries on until the organiser presses "All matches done".
   const today = currentNight(records);
@@ -545,9 +547,9 @@ export function App() {
             onSave={saveShown}
           />
         )}
-        {screen === 'history' && <HistoryScreen records={records} unlocked={unlocked} />}
-        {screen === 'stats' && <StatsScreen rated={rated} drop={drop} />}
-        {screen === 'player' && <PlayerScreen name={profile ?? ''} players={PUBLIC} rated={rated} drop={drop} records={records} />}
+        {screen === 'history' && <HistoryScreen records={records} showScores={showScores} />}
+        {screen === 'stats' && <StatsScreen rated={rated} drop={drop} showScores={showScores} />}
+        {screen === 'player' && <PlayerScreen name={profile ?? ''} players={PUBLIC} rated={rated} drop={drop} records={records} showScores={showScores} />}
         {screen === 'roster' && <RosterScreen players={PUBLIC} rated={rated} drop={drop} records={records} />}
         {screen === 'settings' && <SettingsScreen players={PUBLIC} drop={drop} onDrop={setDrop} background={background} onBackground={setBackground} />}
       </main>

@@ -237,12 +237,15 @@ interface Props {
   /** The unlocked roster; null while the ratings are locked. */
   rated: Map<string, Player> | null;
   drop: number;
+  /** Offer the Rankings tab: for the organiser only. */
+  showScores: boolean;
 }
 
-export function StatsScreen({ rated, drop }: Props) {
+export function StatsScreen({ rated, drop, showScores }: Props) {
   const [picked, setView] = useState<View>('players');
-  // Rankings show ratings, so locking them falls back to Players.
-  const view = picked === 'rankings' && !rated ? 'players' : picked;
+  // What Rankings needs; without it there's no such tab, and locking while it's open falls back to Players.
+  const rankingsRoster = showScores ? rated : null;
+  const view = picked === 'rankings' && !rankingsRoster ? 'players' : picked;
   const [night, setNight] = useState<string>('all');
   const [role, setRole] = useState<Role | 'all'>('all');
   const nights = useMemo(() => (night === 'all' ? NIGHTS : NIGHTS.filter((n) => n.date === night)), [night]);
@@ -288,7 +291,7 @@ export function StatsScreen({ rated, drop }: Props) {
                 <button type="button" className="tab" aria-pressed={view === 'champs'} onClick={() => setView('champs')}>
                   Champions
                 </button>
-                {rated && (
+                {rankingsRoster && (
                   <button type="button" className="tab" aria-pressed={view === 'rankings'} onClick={() => setView('rankings')}>
                     Rankings
                   </button>
@@ -352,8 +355,8 @@ export function StatsScreen({ rated, drop }: Props) {
                 {role === 'all' ? ' that count towards that stat (support games for VSPM, the rest for most others).' : ` at ${roleName}.`}
               </p>
             )}
-            {view === 'rankings' && rated ? (
-              <Rankings allNights={NIGHTS} nights={nights} role={role === 'all' ? null : role} rated={rated} drop={drop} />
+            {view === 'rankings' && rankingsRoster ? (
+              <Rankings allNights={NIGHTS} nights={nights} role={role === 'all' ? null : role} rated={rankingsRoster} drop={drop} />
             ) : view === 'players' && data.players.length === 0 ? (
               <p className="note">Nobody has played {roleName} in these games yet.</p>
             ) : view === 'champs' && data.champs.length === 0 ? (

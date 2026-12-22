@@ -167,7 +167,7 @@ function Objectives({ blue, red }: { blue: TeamObjectives; red: TeamObjectives }
 /**
  * One game's full scoreboard, on the sides it was played. `lines` are that
  * game's lines from scoreLines(). The performance scores only show with
- * `showScores` (while the ratings are unlocked).
+ * `showScores` (for the organiser only).
  */
 export function BoxScore({ game, lines, showScores }: { game: StatGame; lines: readonly ScoredLine[]; showScores: boolean }) {
   return (

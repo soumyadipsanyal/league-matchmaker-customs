@@ -40,6 +40,8 @@ interface Props {
   rated: Map<string, Player> | null;
   drop: number;
   records: RecordsFile;
+  /** Show the performance scores and rank: for the organiser only. */
+  showScores: boolean;
 }
 
 /** Non-breaking spaces keep "Nov 26, 2026" together if the line wraps. */
@@ -162,7 +164,7 @@ function Tile({ label, value, children }: { label: string; value: string; childr
   );
 }
 
-function Glance({ p, all, full, unlocked }: { p: PlayerProfile; all: PlayerRow; full: Player | undefined; unlocked: boolean }) {
+function Glance({ p, all, full, showScores }: { p: PlayerProfile; all: PlayerRow; full: Player | undefined; showScores: boolean }) {
   // All roles leaves support games out of KDA, so someone who has only supported would show a dash: use their support KDA, and say so.
   const support = p.roles.find((r) => r.role === 'sp');
   const kda = all.kda ?? support?.stats.kda ?? null;
@@ -180,7 +182,7 @@ function Glance({ p, all, full, unlocked }: { p: PlayerProfile; all: PlayerRow; 
       <Tile label="Sat out" value={int(p.ledger?.satOut ?? null)}>
         {p.ledger?.satOut === 1 ? 'game' : 'games'}
       </Tile>
-      {unlocked && (
+      {showScores && (
         <Tile label="Score" value={scoreOr(p.score?.score)}>
           {p.rank ? `${ordinal(p.rank.place)} of ${p.rank.of} ranked` : `not ranked yet (needs ${plural(minGamesForStars('all'), 'game')})`}
         </Tile>
@@ -220,16 +222,20 @@ function ratingIn(p: Player, role: Role, drop: number): { text: string; title: s
   return { text: fmt(baseRating(p, role, steps, unlisted, drop)), title: `Rating as ${roleWord(role)}: ${why}` };
 }
 
-function ByRole({ p, all, full, unlocked, drop }: { p: PlayerProfile; all: PlayerRow; full: Player | undefined; unlocked: boolean; drop: number }) {
-  const inRole = (r: RoleRow) => {
+function ByRole({ p, all, full, unlocked, showScores, drop }: {
+  p: PlayerProfile;
+  all: PlayerRow;
+  full: Player | undefined;
+  unlocked: boolean;
+  showScores: boolean;
+  drop: number;
+}) {
+  const ratingCell = (r: RoleRow) => {
     const rating = full ? ratingIn(full, r.role, drop) : null;
     return (
-      <>
-        <td className="snum">{scoreOr(r.score?.score)}</td>
-        <td className="snum" title={rating?.title}>
-          {rating?.text ?? '–'}
-        </td>
-      </>
+      <td className="snum" title={rating?.title}>
+        {rating?.text ?? '–'}
+      </td>
     );
   };
   const jungle = p.roles.find((r) => r.role === 'jg')?.stats;
@@ -246,12 +252,8 @@ function ByRole({ p, all, full, unlocked, drop }: { p: PlayerProfile; all: Playe
                 <span className="thl">Role</span>
               </th>
               <StatHeads />
-              {unlocked && (
-                <>
-                  <Head title="Performance score, 0 to 100, pulled towards 50 while games are few. 50 is an average game in that role.">Score</Head>
-                  <Head title="Their rating in that role">Rating</Head>
-                </>
-              )}
+              {showScores && <Head title="Performance score, 0 to 100, pulled towards 50 while games are few. 50 is an average game in that role.">Score</Head>}
+              {unlocked && <Head title="Their rating in that role">Rating</Head>}
             </tr>
           </thead>
           <tbody>
@@ -260,13 +262,11 @@ function ByRole({ p, all, full, unlocked, drop }: { p: PlayerProfile; all: Playe
                 All roles
               </th>
               <StatCells row={all} />
+              {showScores && <td className="snum">{scoreOr(p.score?.score)}</td>}
               {unlocked && (
-                <>
-                  <td className="snum">{scoreOr(p.score?.score)}</td>
-                  <td className="snum" title="Main rating">
-                    {full ? fmt(full.rating) : '–'}
-                  </td>
-                </>
+                <td className="snum" title="Main rating">
+                  {full ? fmt(full.rating) : '–'}
+                </td>
               )}
             </tr>
             {p.roles.map((r) => (
@@ -275,7 +275,8 @@ function ByRole({ p, all, full, unlocked, drop }: { p: PlayerProfile; all: Playe
                   <RoleTag role={r.role}>{r.main && <span className="pp-tag">Main</span>}</RoleTag>
                 </th>
                 <StatCells row={r.stats} />
-                {unlocked && inRole(r)}
+                {showScores && <td className="snum">{scoreOr(r.score?.score)}</td>}
+                {unlocked && ratingCell(r)}
               </tr>
             ))}
           </tbody>
@@ -304,7 +305,7 @@ function Champ({ name, children }: { name: string; children?: ReactNode }) {
   );
 }
 
-function Champions({ rows, unlocked }: { rows: ChampionRow[]; unlocked: boolean }) {
+function Champions({ rows, showScores }: { rows: ChampionRow[]; showScores: boolean }) {
   return (
     <Section id="pp-champs-h" title="Champions">
       <div className="scroll sscroll">
@@ -316,7 +317,7 @@ function Champions({ rows, unlocked }: { rows: ChampionRow[]; unlocked: boolean 
               </th>
               <Head>Played at</Head>
               <StatHeads />
-              {unlocked && <Head title="Plain average of the game scores on the champion. 50 is an average game in that role.">Avg score</Head>}
+              {showScores && <Head title="Plain average of the game scores on the champion. 50 is an average game in that role.">Avg score</Head>}
             </tr>
           </thead>
           <tbody>
@@ -337,7 +338,7 @@ function Champions({ rows, unlocked }: { rows: ChampionRow[]; unlocked: boolean 
                   )}
                 </td>
                 <StatCells row={c.stats} />
-                {unlocked && <td className="snum">{scoreOr(c.score)}</td>}
+                {showScores && <td className="snum">{scoreOr(c.score)}</td>}
               </tr>
             ))}
           </tbody>
@@ -370,7 +371,7 @@ function objectivesText(stats: PlayerRow): string {
   return took.length ? took.map((x) => plural(x.n, x.one).replace(' ', '\u00a0')).join(', ') : 'None';
 }
 
-function GameRow({ l, unlocked, jungles }: { l: ProfileGame; unlocked: boolean; jungles: boolean }) {
+function GameRow({ l, showScores, jungles }: { l: ProfileGame; showScores: boolean; jungles: boolean }) {
   const { line, opponent, goldDiff, stats } = l;
   return (
     <tr>
@@ -393,7 +394,7 @@ function GameRow({ l, unlocked, jungles }: { l: ProfileGame; unlocked: boolean; 
       <td className="pp-left">
         <Champ name={line.champ} />
       </td>
-      {unlocked && <td className="snum">{scoreOr(l.score)}</td>}
+      {showScores && <td className="snum">{scoreOr(l.score)}</td>}
       {GAME_COLS.map((c) => {
         const total = IN_ONE_GAME[c.key]?.total;
         return (
@@ -429,7 +430,7 @@ function GameRow({ l, unlocked, jungles }: { l: ProfileGame; unlocked: boolean; 
   );
 }
 
-function Games({ lines, unlocked }: { lines: ProfileGame[]; unlocked: boolean }) {
+function Games({ lines, showScores }: { lines: ProfileGame[]; showScores: boolean }) {
   const jungles = lines.some((l) => l.line.role === 'jg');
   return (
     <Section id="pp-games-h" title="Games">
@@ -443,7 +444,7 @@ function Games({ lines, unlocked }: { lines: ProfileGame[]; unlocked: boolean })
               <Head>Result</Head>
               <Head>Role</Head>
               <Head left>Champion</Head>
-              {unlocked && <Head title="Performance score for the game, 0 to 100. 50 is an average game in that role.">Score</Head>}
+              {showScores && <Head title="Performance score for the game, 0 to 100. 50 is an average game in that role.">Score</Head>}
               {GAME_COLS.map((c) => {
                 const own = IN_ONE_GAME[c.key];
                 return (
@@ -468,7 +469,7 @@ function Games({ lines, unlocked }: { lines: ProfileGame[]; unlocked: boolean })
           </thead>
           <tbody>
             {lines.map((l) => (
-              <GameRow key={`${l.date}-${l.game}`} l={l} unlocked={unlocked} jungles={jungles} />
+              <GameRow key={`${l.date}-${l.game}`} l={l} showScores={showScores} jungles={jungles} />
             ))}
           </tbody>
         </table>
@@ -604,12 +605,11 @@ function SitOutsAndRoles({ row, hasMains, scoreboards }: { row: LedgerRow; hasMa
 }
 
 /** A player's own page: everything the site knows about them in one place. */
-export function PlayerScreen({ name: asked, players, rated, drop, records }: Props) {
+export function PlayerScreen({ name: asked, players, rated, drop, records, showScores }: Props) {
   const names = useMemo(() => profileNames(STATS, players), [players]);
   // The address may spell the name in any letter case ("#player/darky"): use the name as the roster has it.
   const name = useMemo(() => names.find((n) => n.toLowerCase() === asked.trim().toLowerCase()) ?? asked, [names, asked]);
   const p = useMemo(() => playerProfile(name, { stats: STATS, records, sitOuts: SIT_OUTS, players }), [name, records, players]);
-  // Scores, ranks and ratings show only while unlocked.
   const unlocked = rated !== null;
   const full = rated?.get(name);
 
@@ -638,10 +638,10 @@ export function PlayerScreen({ name: asked, players, rated, drop, records }: Pro
         </div>
         {all ? (
           <>
-            <Glance p={p} all={all} full={full} unlocked={unlocked} />
-            <ByRole p={p} all={all} full={full} unlocked={unlocked} drop={drop} />
-            <Champions rows={p.champions} unlocked={unlocked} />
-            <Games lines={p.lines} unlocked={unlocked} />
+            <Glance p={p} all={all} full={full} showScores={showScores} />
+            <ByRole p={p} all={all} full={full} unlocked={unlocked} showScores={showScores} drop={drop} />
+            <Champions rows={p.champions} showScores={showScores} />
+            <Games lines={p.lines} showScores={showScores} />
             <div className="pp-sec pp-two">
               <Company id="pp-with-h" title="Team-mates" rows={p.teammates} result="Won and lost together" />
               <Company id="pp-against-h" title="Opponents" rows={p.opponents} result={`${name}'s wins and losses against them`} />

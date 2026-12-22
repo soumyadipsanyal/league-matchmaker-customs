@@ -103,7 +103,7 @@ Official icons are optional. Drop PNGs into `public/assets` with these exact nam
 
 ## Organiser mode: saving games
 
-The master password unlocks everything the normal one does, plus a **Save game** button on the Teams tab. It adds the game on screen (names, roles and who sat out) to tonight's record in `src/data/match-records.json`, straight into the GitHub repo, so it shows in **Match history** for everyone after the site rebuilds (about 2 minutes).
+The master password unlocks everything the normal one does, plus the performance scores, the **Rankings** tab (see "Rankings and the rating check", below) and a **Save game** button on the Teams tab. The button adds the game on screen (names, roles and who sat out) to tonight's record in `src/data/match-records.json`, straight into the GitHub repo, so it shows in **Match history** for everyone after the site rebuilds (about 2 minutes).
 
 A night stays open, however late you play, until the organiser presses **All matches done** on the Tonight tab (next to **Use today's match record**). That marks the night finished on GitHub: everyone sees "All matches done" on the Tonight tab and in Match history, with a note that the games will be up in Match history and Stats soon, and the next game saved starts a new night. Pressing it again reopens the night, and so does saving another game into it. If nobody presses it, a night more than a day old closes by itself, and a new night is dated by the clock (games before 6 am count for the night before).
 
@@ -133,7 +133,7 @@ Each night is a folder named by its date under `public/assets/history/`, e.g. `p
 
 Put the screenshots in that folder named by game: `game-1.png`, `game-2.jpg`, and so on (`game-2-b.png` adds a second picture to game 2). Anything not starting with `game-` shows under "More from the night". JPGs are much smaller than PNGs, which helps on phones. Then commit and push, or upload them on GitHub with **Add file → Upload files** inside that folder.
 
-Every game that has been typed into the stats file (see Stats, below) shows its full scoreboard here, for both sides: each player's champion, K/D/A, CS, gold, damage to champions and vision, the team totals and the objectives. While the ratings are unlocked it also shows each player's performance score, described under Stats. A game that only has a saved lineup shows that until its scoreboard is typed in. **Copy recap** at the top of a night copies its results and bests as plain text for the group chat.
+Every game that has been typed into the stats file (see Stats, below) shows its full scoreboard here, for both sides: each player's champion, K/D/A, CS, gold, damage to champions and vision, the team totals and the objectives. In organiser mode it also shows each player's performance score, described under Stats. A game that only has a saved lineup shows that until its scoreboard is typed in. **Copy recap** at the top of a night copies its results and bests as plain text for the group chat.
 
 ## Stats
 
@@ -150,7 +150,7 @@ The **Stats** tab shows gol.gg-style player and champion tables (games, win rate
 
 `objectives` (optional) comes from the scoreboard's **Bans + objectives** icons, in this order: towers, inhibitors, barons, dragons, Rift Heralds, void grubs. The dragon count includes any Elder, and the scoreboard doesn't say which were Elder, so `elders` is filled in by hand (it can only happen after a team has taken four dragons).
 
-In the players table, gold, silver and bronze stars mark the top three in each stat among players with at least 3 games (at least 2 in the chosen role when a role is picked; everyone else still shows, without stars) (not games or win rate; fewest for average deaths; ties share a star, and a zero never earns one); Quadras and Pentas only give gold, to everyone tied on the most. Under the tables, **Records** shows the best single game for each stat (every stat except games, win rate, first blood and quadra kills), who did it and on which champion; ties all count, and it follows the night and role picked above. `npm test` checks the file is well formed. Stats that need the game's timeline (gold difference at 15, first blood) can't come from the post-game scoreboard, so they aren't tracked.
+In the players table, gold, silver and bronze stars mark the top three in each stat among players with at least 3 games (at least 2 in the chosen role when a role is picked; everyone else still shows, without stars) (not games or win rate; fewest for average deaths; ties share a star, and a zero never earns one); Quadras and Pentas only give gold, to everyone tied on the most. Under the tables, **Records** shows the best single game for each stat (every stat except games, win rate, first blood and quadra kills), who did it and on which champion; ties all count, and it follows the night and role picked above. `npm test` checks the file is well formed. Stats that need the game's timeline, such as the gold difference at 15 minutes, can't come from the post-game scoreboard, so they aren't tracked.
 
 ### Adding a game
 
@@ -168,14 +168,14 @@ Every player's name on the site links to their own page (`#player/Name`): their 
 
 ### Rankings and the rating check
 
-With the ratings unlocked, Stats gains a **Rankings** tab, and scores appear in Match history and on the player pages.
+These are for the organiser only. Unlocked with the master password, Stats gains a **Rankings** tab, and scores appear in Match history and on the player pages. The normal password shows the ratings but none of this.
 
 - **Score** (0 to 100; 50 is an average game in that role). Each game is compared with every other recorded game in the same role: where it stands among them on KDA, kill participation, damage share, gold share, CS a minute and deaths a minute (for supports: KDA, kill participation, vision a minute and deaths a minute), each counting the same. A player's score is the average of their games, pulled towards 50 while they have few: `50 + (average − 50) × games ÷ (games + 2)`. It only knows what the scoreboard shows; shot-calling, lane pressure and a bad matchup are invisible to it.
 - A player needs 3 games to be ranked (2 in a role when a role is picked), the same as for the stars.
 - **Against the ratings** puts each player's rating and rating rank beside their score rank, with the difference (▲ means the stats place them higher than their rating does) and their **lane edge**: how much higher or lower they were rated than the player opposite them, on average. A good score with a big lane edge was partly an easy lane.
 - **Were the teams fair?** rates every recorded game with today's ratings, in the roles and on the champions actually played, and counts how often the higher-rated side won. Games within 0.5 are too close to call.
 
-The score, the rankings and the ratings show only while unlocked. Like the ratings (see "How private are the ratings?" above), the score is hidden, not secret: it is worked out in the browser from the public scoreboards, so anyone could redo the sums.
+Like the ratings (see "How private are the ratings?" above), the score is hidden, not secret: it is worked out in the browser from the public scoreboards, so anyone could redo the sums.
 
 ## Seeing what the team maker is doing
 
