@@ -13,13 +13,19 @@ import { rankPlayers, scoreLines, scoreText, type ScoredLine, type ScoreRow } fr
 import type { RecordsFile, SitOutHistory } from './records.ts';
 import { ROLES, type Role } from './roles.ts';
 import type { PublicPlayer } from './roster.ts';
-import { aggregate, records as gameRecords, type PlayerRow, type RecordHolder, type RecordKey, type StatsFile } from './stats.ts';
+import { aggregate, playerRow, records as gameRecords, type PlayerRow, type RecordHolder, type RecordKey, type StatsFile } from './stats.ts';
 
 export interface ProfileSources {
   stats: StatsFile;
   records: RecordsFile;
   sitOuts: SitOutHistory;
   players: readonly PublicPlayer[];
+}
+
+/** One of their games. */
+export interface ProfileGame extends ScoredLine {
+  /** Their Stats row for this game alone, so a game has every stat their totals have. */
+  stats: PlayerRow;
 }
 
 /** Their games in one role. */
@@ -38,11 +44,8 @@ export interface ChampionRow {
   champ: string;
   /** Roles they've played it in, map order. */
   roles: Role[];
-  games: number;
-  wins: number;
-  losses: number;
-  /** (Kills + assists) ÷ deaths over all of these games, support games included. */
-  kda: number;
+  /** Their Stats row over these games, support games included. */
+  stats: PlayerRow;
   /** Plain average of the game scores; null if none could be scored. */
   score: number | null;
 }
@@ -74,7 +77,7 @@ export interface PlayerProfile {
   /** False when the name is neither on the roster nor in any game. */
   known: boolean;
   /** Their line in every game with a scoreboard, newest first. */
-  lines: ScoredLine[];
+  lines: ProfileGame[];
   /** All roles together, as on Stats (support games counted apart); null with no games. */
   all: PlayerRow | null;
   /** One row per role played, map order. */
@@ -120,25 +123,25 @@ export function ordinal(n: number): string {
   return `${n}${end}`;
 }
 
-function championRows(lines: readonly ScoredLine[]): ChampionRow[] {
-  const byChamp = new Map<string, ScoredLine[]>();
-  for (const l of lines) byChamp.set(l.line.champ, [...(byChamp.get(l.line.champ) ?? []), l]);
-  return [...byChamp]
-    .map(([champ, own]): ChampionRow => {
-      const total = (key: 'k' | 'd' | 'a') => own.reduce((s, l) => s + l.line[key], 0);
-      const wins = own.filter((l) => l.won).length;
+/** A line with the Stats row for that one game; it's their own game, so there always is one. */
+const withStats = (l: ScoredLine, stats: StatsFile): ProfileGame => ({
+  ...l,
+  stats: playerRow(stats.nights, l.line.player, (_, date, game) => date === l.date && game === l.game)!,
+});
+
+function championRows(name: string, lines: readonly ScoredLine[], stats: StatsFile): ChampionRow[] {
+  return [...new Set(lines.map((l) => l.line.champ))]
+    .map((champ): ChampionRow => {
+      const own = lines.filter((l) => l.line.champ === champ);
       const scores = own.map((l) => l.score).filter((s) => s !== null);
       return {
         champ,
         roles: ROLES.filter((r) => own.some((l) => l.line.role === r)),
-        games: own.length,
-        wins,
-        losses: own.length - wins,
-        kda: (total('k') + total('a')) / Math.max(1, total('d')),
+        stats: playerRow(stats.nights, name, (line) => line.champ === champ)!,
         score: scores.length ? scores.reduce((s, x) => s + x, 0) / scores.length : null,
       };
     })
-    .sort((a, b) => b.games - a.games || a.champ.localeCompare(b.champ));
+    .sort((a, b) => b.stats.games - a.stats.games || a.champ.localeCompare(b.champ));
 }
 
 /** Who they've shared a team with and who they've faced, with how it went. */
@@ -183,7 +186,10 @@ function placeOf(name: string, rows: readonly ScoreRow[]): PlayerProfile['rank']
 export function playerProfile(name: string, { stats, records, sitOuts, players }: ProfileSources): PlayerProfile {
   const player = players.find((p) => p.name === name) ?? null;
   const everyone = scoreLines(stats.nights);
-  const lines = everyone.filter((l) => l.line.player === name).reverse();
+  const lines = everyone
+    .filter((l) => l.line.player === name)
+    .reverse()
+    .map((l) => withStats(l, stats));
   // The ledger only covers the players it's given, so a guest goes in with no roles set.
   const row = ledger(records, stats, sitOuts, player ? players : [...players, { name, roles: [], mains: [], ot: [] }]).find((r) => r.name === name) ?? null;
   const known = player !== null || lines.length > 0 || (row !== null && row.nights > 0);
@@ -201,7 +207,7 @@ export function playerProfile(name: string, { stats, records, sitOuts, players }
       if (!own) return [];
       return [{ role, main: player?.mains.includes(role) ?? false, stats: own, score: rankPlayers(everyone, { role }).find((r) => r.player === name) ?? null }];
     }),
-    champions: championRows(lines),
+    champions: championRows(name, lines, stats),
     ...company(name, lines, everyone),
     held: heldRecords(name, stats),
     score: overall.find((r) => r.player === name) ?? null,

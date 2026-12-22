@@ -34,7 +34,7 @@ The roster lives in `roster.private.json` (never committed). Each player looks l
 - `roles`: role → steps below main (0 = main). Keys are `top`, `jg`, `mid`, `adc`, `sp`. Leave it as `{}` if their roles aren't known yet.
 - `secondary` (optional): their secondary roles, from `roles` but not a main. Every other role is an off-role. Secondary roles don't change ratings; they only mean landing in that role again and again is fine (see "How teams are made").
 - `roleRatings` (optional): an exact rating for a role instead of main × (1 − 15% × steps), e.g. `{"jg":3}`. Steps still decide how much that role is preferred. Encrypted like every rating.
-- `topPool` (optional): `1` or `2`, the player's top-lane pool. In top lane, players only ever face someone from the same pool (no pool = can face anyone). Shown on the Roster tab as "Top 1" or "Top 2".
+- `topPool` (optional): `1` or `2`, the player's top-lane pool. In top lane, players only ever face someone from the same pool (no pool = can face anyone). The site doesn't show who is in which pool.
 - `ot` (optional): one-tricks, with the champion's display name, its icon file key, the role and the rating on it.
 
 After editing, run:
@@ -164,7 +164,7 @@ The game is checked first: every player is on the roster and appears once; every
 
 ### Player pages
 
-Every player's name on the site links to their own page (`#player/Name`): their record at a glance, the Stats numbers by role, their champions, every game with the player opposite them and the gold difference, who they've played with and against, the records they hold, and their sit-outs and roles as the team maker counts them.
+Every player's name on the site links to their own page (`#player/Name`): their record at a glance, every stat from the Stats tab's full version for all roles together, for each role and for each champion they've played (plus the team objectives, if they've jungled), every game with the same stats for that game alone, the player opposite them and the gold difference, who they've played with and against, the records they hold, and their sit-outs and roles as the team maker counts them.
 
 ### Rankings and the rating check
 
@@ -175,7 +175,7 @@ With the ratings unlocked, Stats gains a **Rankings** tab, and scores appear in 
 - **Against the ratings** puts each player's rating and rating rank beside their score rank, with the difference (▲ means the stats place them higher than their rating does) and their **lane edge**: how much higher or lower they were rated than the player opposite them, on average. A good score with a big lane edge was partly an easy lane.
 - **Were the teams fair?** rates every recorded game with today's ratings, in the roles and on the champions actually played, and counts how often the higher-rated side won. Games within 0.5 are too close to call.
 
-The score, the rankings and the ratings show only while unlocked. The score is hidden, not secret: it is worked out in the browser from the public scoreboards, so anyone could redo the sums. The ratings themselves stay encrypted.
+The score, the rankings and the ratings show only while unlocked. Like the ratings (see "How private are the ratings?" above), the score is hidden, not secret: it is worked out in the browser from the public scoreboards, so anyone could redo the sums.
 
 ## Seeing what the team maker is doing
 

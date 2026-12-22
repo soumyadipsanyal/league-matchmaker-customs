@@ -9,7 +9,7 @@ import { andList, fmt, plural } from '../lib/format.ts';
 import { gameDate } from '../lib/history.ts';
 import type { LedgerRow } from '../lib/ledger.ts';
 import { minGamesForStars } from '../lib/medals.ts';
-import { scoreText, type ScoredLine } from '../lib/performance.ts';
+import { scoreText } from '../lib/performance.ts';
 import {
   ordinal,
   playerProfile,
@@ -18,6 +18,7 @@ import {
   type ChampionRow,
   type CompanyRow,
   type HeldRecord,
+  type ProfileGame,
   type PlayerProfile,
   type RoleRow,
 } from '../lib/profile.ts';
@@ -25,8 +26,8 @@ import { RECENT_NIGHTS, type RecordsFile, type SitOutHistory } from '../lib/reco
 import { ROLES, ROLE_NAME, roleWord, type Role } from '../lib/roles.ts';
 import { oneTrickChamps, type Player, type PublicPlayer } from '../lib/roster.ts';
 import { playerHref } from '../lib/routes.ts';
-import { RECORD_INFO, dec1, dec2, int, pct, thou } from '../lib/statformat.ts';
-import { champKey, type PlayerRow, type StatsFile } from '../lib/stats.ts';
+import { OBJECTIVE_COLS, PLAYER_COLS, RECORD_INFO, cellText, dec1, int, pct, thou, type Col } from '../lib/statformat.ts';
+import { champKey, type PlayerRow, type StatLine, type StatsFile } from '../lib/stats.ts';
 
 const STATS = statsData as StatsFile;
 const SIT_OUTS = sitOutData as SitOutHistory;
@@ -105,7 +106,7 @@ function Nav({ name, names }: { name: string; names: string[] }) {
   );
 }
 
-/** What the roster says: roles, top-lane pool and one-tricks (with their ratings once unlocked). */
+/** What the roster says: roles and one-tricks (with their ratings once unlocked). */
 function RosterFacts({ player, full }: { player: PublicPlayer | null; full: Player | undefined }) {
   if (!player) return <p className="sub">Not on the roster.</p>;
   const secondary = player.secondary ?? [];
@@ -130,13 +131,6 @@ function RosterFacts({ player, full }: { player: PublicPlayer | null; full: Play
           {secondary.map((r) => (
             <RoleTag key={r} role={r} />
           ))}
-        </span>
-      )}
-      {player.topPool && (
-        <span className="pp-fact">
-          <span className="pooltag" title={`Top-lane pool ${player.topPool}: in top lane, only faces someone from the same pool`}>
-            Top {player.topPool}
-          </span>
         </span>
       )}
       {oneTricks.length > 0 && (
@@ -200,23 +194,24 @@ function Glance({ p, all, full, unlocked }: { p: PlayerProfile; all: PlayerRow; 
   );
 }
 
-/** The By role columns, all straight from a Stats row. */
-const ROLE_COLS: { label: string; title: string; show: (r: PlayerRow) => string }[] = [
-  { label: 'Games', title: 'Games played', show: (r) => int(r.games) },
-  { label: 'W–L', title: 'Games won and lost', show: (r) => wonLost(r.wins, r.losses) },
-  { label: 'Win rate', title: 'Share of games won', show: (r) => pct(r.winRate) },
-  { label: 'KDA', title: '(Kills + assists) ÷ deaths, over all games', show: (r) => dec1(r.kda) },
-  { label: 'Avg kills', title: 'Kills per game', show: (r) => dec1(r.avgK) },
-  { label: 'Avg deaths', title: 'Deaths per game', show: (r) => dec1(r.avgD) },
-  { label: 'Avg assists', title: 'Assists per game', show: (r) => dec1(r.avgA) },
-  { label: 'CSM', title: 'Creep score per minute', show: (r) => dec1(r.csm) },
-  { label: 'GPM', title: 'Gold per minute', show: (r) => int(r.gpm) },
-  { label: 'KP%', title: "Kill participation: kills + assists as a share of the team's kills", show: (r) => pct(r.kp) },
-  { label: 'DMG%', title: "Share of the team's damage to champions", show: (r) => pct(r.dmgShare) },
-  { label: 'Gold%', title: "Share of the team's gold", show: (r) => pct(r.goldShare) },
-  { label: 'DPM', title: 'Damage to champions per minute', show: (r) => int(r.dpm) },
-  { label: 'VSPM', title: 'Vision score per minute', show: (r) => dec2(r.vspm) },
-];
+/** The Stats by role and Champions columns: every stat the Stats tab has for players, plus games won and lost (the \u2060 keeps "W–L" on one line). */
+const STAT_COLS: Col<PlayerRow>[] = PLAYER_COLS.flatMap((c) =>
+  c.key === 'games' ? [c, { key: 'record', label: 'W–\u2060L', title: 'Games won and lost', value: (r: PlayerRow) => wonLost(r.wins, r.losses) }] : [c],
+);
+function StatHeads() {
+  return STAT_COLS.map((c) => (
+    <Head key={c.key} title={c.title}>
+      {c.label}
+    </Head>
+  ));
+}
+function StatCells({ row }: { row: PlayerRow }) {
+  return STAT_COLS.map((c) => (
+    <td key={c.key} className="snum">
+      {cellText(c, row)}
+    </td>
+  ));
+}
 
 /** Their rating in a role, and a word on where it comes from. */
 function ratingIn(p: Player, role: Role, drop: number): { text: string; title: string } {
@@ -226,12 +221,6 @@ function ratingIn(p: Player, role: Role, drop: number): { text: string; title: s
 }
 
 function ByRole({ p, all, full, unlocked, drop }: { p: PlayerProfile; all: PlayerRow; full: Player | undefined; unlocked: boolean; drop: number }) {
-  const cells = (row: PlayerRow) =>
-    ROLE_COLS.map((c) => (
-      <td key={c.label} className="snum">
-        {c.show(row)}
-      </td>
-    ));
   const inRole = (r: RoleRow) => {
     const rating = full ? ratingIn(full, r.role, drop) : null;
     return (
@@ -243,21 +232,20 @@ function ByRole({ p, all, full, unlocked, drop }: { p: PlayerProfile; all: Playe
       </>
     );
   };
+  const jungle = p.roles.find((r) => r.role === 'jg')?.stats;
   return (
-    <Section id="pp-roles-h" title="By role">
-      <p className="note">In All roles, support games only count towards games, win rate and VSPM, and VSPM only counts support games.</p>
+    <Section id="pp-roles-h" title="Stats by role">
+      <p className="note">
+        In All roles, support games only count towards Games, W–L, Win rate, VSPM, FB, Quadras and Pentas, and VSPM only counts support games.
+      </p>
       <div className="scroll sscroll">
-        <table className="rt st">
+        <table className="rt st pp-dense">
           <thead>
             <tr>
               <th scope="col" className="sticky">
                 <span className="thl">Role</span>
               </th>
-              {ROLE_COLS.map((c) => (
-                <Head key={c.label} title={c.title}>
-                  {c.label}
-                </Head>
-              ))}
+              <StatHeads />
               {unlocked && (
                 <>
                   <Head title="Performance score, 0 to 100, pulled towards 50 while games are few. 50 is an average game in that role.">Score</Head>
@@ -271,7 +259,7 @@ function ByRole({ p, all, full, unlocked, drop }: { p: PlayerProfile; all: Playe
               <th scope="row" className="sticky">
                 All roles
               </th>
-              {cells(all)}
+              <StatCells row={all} />
               {unlocked && (
                 <>
                   <td className="snum">{scoreOr(p.score?.score)}</td>
@@ -284,15 +272,25 @@ function ByRole({ p, all, full, unlocked, drop }: { p: PlayerProfile; all: Playe
             {p.roles.map((r) => (
               <tr key={r.role}>
                 <th scope="row" className="sticky">
-                  <RoleTag role={r.role}>{r.main && <span className="pooltag">Main</span>}</RoleTag>
+                  <RoleTag role={r.role}>{r.main && <span className="pp-tag">Main</span>}</RoleTag>
                 </th>
-                {cells(r.stats)}
+                <StatCells row={r.stats} />
                 {unlocked && inRole(r)}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {jungle && jungle.drakesPg !== null && (
+        <p className="pp-obj">
+          <span>Team objectives per jungle game:</span>
+          {OBJECTIVE_COLS.map((c) => (
+            <span key={c.key} title={c.title}>
+              {c.label} <b>{cellText(c, jungle)}</b>
+            </span>
+          ))}
+        </p>
+      )}
     </Section>
   );
 }
@@ -310,16 +308,14 @@ function Champions({ rows, unlocked }: { rows: ChampionRow[]; unlocked: boolean 
   return (
     <Section id="pp-champs-h" title="Champions">
       <div className="scroll sscroll">
-        <table className="rt st">
+        <table className="rt st pp-dense">
           <thead>
             <tr>
               <th scope="col" className="sticky">
                 <span className="thl">Champion</span>
               </th>
               <Head>Played at</Head>
-              <Head>Games</Head>
-              <Head title="Games won and lost">W–L</Head>
-              <Head title="(Kills + assists) ÷ deaths, over all their games on the champion">KDA</Head>
+              <StatHeads />
               {unlocked && <Head title="Plain average of the game scores on the champion. 50 is an average game in that role.">Avg score</Head>}
             </tr>
           </thead>
@@ -340,9 +336,7 @@ function Champions({ rows, unlocked }: { rows: ChampionRow[]; unlocked: boolean 
                     '–'
                   )}
                 </td>
-                <td className="snum">{c.games}</td>
-                <td className="snum">{wonLost(c.wins, c.losses)}</td>
-                <td className="snum">{dec1(c.kda)}</td>
+                <StatCells row={c.stats} />
                 {unlocked && <td className="snum">{scoreOr(c.score)}</td>}
               </tr>
             ))}
@@ -353,8 +347,31 @@ function Champions({ rows, unlocked }: { rows: ChampionRow[]; unlocked: boolean 
   );
 }
 
-function GameRow({ l, unlocked }: { l: ScoredLine; unlocked: boolean }) {
-  const { line, opponent, goldDiff } = l;
+/** Stats the Games table shows its own way (the result, K/D/A, FB and the multi-kill), or that mean nothing for one game. */
+const NOT_PER_GAME = new Set(['games', 'winRate', 'avgK', 'avgD', 'avgA', 'firstBloods', 'quadras', 'pentas']);
+/** The Games table's stats: the ones in Stats by role, in the same order. */
+const GAME_COLS = PLAYER_COLS.filter((c) => !NOT_PER_GAME.has(c.key));
+/** What changes about a stat for a single game: how it's described, and the total it comes from, which goes above it. */
+const IN_ONE_GAME: Record<string, { title: string; total?: { label: string; show: (l: StatLine) => string } }> = {
+  kda: { title: 'Kills / deaths / assists, then (kills + assists) ÷ deaths', total: { label: 'K/D/A', show: (l) => `${l.k}/${l.d}/${l.a}` } },
+  csm: { title: 'Creep score, then creep score per minute', total: { label: 'CS', show: (l) => int(l.cs) } },
+  gpm: { title: 'Gold, then gold per minute', total: { label: 'Gold', show: (l) => thou(l.gold) } },
+  dpm: { title: 'Damage to champions, then the same per minute', total: { label: 'Damage', show: (l) => thou(l.dmg ?? null) } },
+  vspm: { title: 'Vision score, then vision score per minute', total: { label: 'Vision', show: (l) => int(l.vision ?? null) } },
+  turretDmg: { title: 'Damage to turrets' },
+};
+/** By size: nothing below a double is worth a word. */
+const MULTI_KILL = ['–', '–', 'Double', 'Triple', 'Quadra', 'Penta'];
+
+/** What their team took in a jungle game: "2 drakes, 1 baron", breaking only after a comma. */
+function objectivesText(stats: PlayerRow): string {
+  if (stats.drakesPg === null) return '–';
+  const took = OBJECTIVE_COLS.map((c) => ({ n: Number(c.value(stats)), one: c.label.slice(0, -1).toLowerCase() })).filter((x) => x.n > 0);
+  return took.length ? took.map((x) => plural(x.n, x.one).replace(' ', '\u00a0')).join(', ') : 'None';
+}
+
+function GameRow({ l, unlocked, jungles }: { l: ProfileGame; unlocked: boolean; jungles: boolean }) {
+  const { line, opponent, goldDiff, stats } = l;
   return (
     <tr>
       <th scope="row" className="sticky">
@@ -377,14 +394,24 @@ function GameRow({ l, unlocked }: { l: ScoredLine; unlocked: boolean }) {
         <Champ name={line.champ} />
       </td>
       {unlocked && <td className="snum">{scoreOr(l.score)}</td>}
-      <td className="snum">
-        {line.k}/{line.d}/{line.a}
-      </td>
-      <td className="snum">{int(line.cs)}</td>
-      <td className="snum">{thou(line.gold)}</td>
-      <td className="snum">{thou(line.dmg ?? null)}</td>
-      <td className="snum">{int(line.vision ?? null)}</td>
-      <td className="pp-left">
+      {GAME_COLS.map((c) => {
+        const total = IN_ONE_GAME[c.key]?.total;
+        return (
+          <td key={c.key} className="snum">
+            {total ? (
+              <>
+                {total.show(line)}
+                <small>{cellText(c, stats)}</small>
+              </>
+            ) : (
+              cellText(c, stats)
+            )}
+          </td>
+        );
+      })}
+      <td className="snum">{line.firstBlood ? 'Yes' : '–'}</td>
+      <td className="snum">{MULTI_KILL[Math.min(line.multi ?? 0, 5)]}</td>
+      <td className="pp-left pp-vs">
         {opponent ? (
           <Champ name={opponent.champ}>
             <PlayerLink name={opponent.player} />
@@ -397,16 +424,17 @@ function GameRow({ l, unlocked }: { l: ScoredLine; unlocked: boolean }) {
       <td className="snum">
         <span className={goldDiff === null || goldDiff === 0 ? undefined : goldDiff > 0 ? 'pp-good' : 'pp-bad'}>{signed(goldDiff)}</span>
       </td>
-      <td className="snum">{line.firstBlood ? 'Yes' : '–'}</td>
+      {jungles && <td className="pp-left pp-took">{line.role === 'jg' ? objectivesText(stats) : '–'}</td>}
     </tr>
   );
 }
 
-function Games({ lines, unlocked }: { lines: ScoredLine[]; unlocked: boolean }) {
+function Games({ lines, unlocked }: { lines: ProfileGame[]; unlocked: boolean }) {
+  const jungles = lines.some((l) => l.line.role === 'jg');
   return (
     <Section id="pp-games-h" title="Games">
       <div className="scroll sscroll">
-        <table className="rt st">
+        <table className="rt st pp-dense">
           <thead>
             <tr>
               <th scope="col" className="sticky">
@@ -416,21 +444,31 @@ function Games({ lines, unlocked }: { lines: ScoredLine[]; unlocked: boolean }) 
               <Head>Role</Head>
               <Head left>Champion</Head>
               {unlocked && <Head title="Performance score for the game, 0 to 100. 50 is an average game in that role.">Score</Head>}
-              <Head title="Kills / deaths / assists">K/D/A</Head>
-              <Head title="Creep score">CS</Head>
-              <Head>Gold</Head>
-              <Head title="Damage to champions">Damage</Head>
-              <Head title="Vision score">Vision</Head>
+              {GAME_COLS.map((c) => {
+                const own = IN_ONE_GAME[c.key];
+                return (
+                  <Head key={c.key} title={own?.title ?? c.title}>
+                    {own?.total?.label ?? c.label}
+                    {own?.total && <small>{c.label}</small>}
+                  </Head>
+                );
+              })}
+              <Head title="Got the first kill of the game">FB</Head>
+              <Head title="Their biggest multi-kill of the game">Multi-kill</Head>
               <Head left title="The other team's player in the same role">
                 Opponent
               </Head>
               <Head title="Their gold minus the opponent's, at the end of the game">Gold diff</Head>
-              <Head title="Got the first kill of the game">FB</Head>
+              {jungles && (
+                <Head left title="What their team took, in the games they jungled">
+                  Objectives
+                </Head>
+              )}
             </tr>
           </thead>
           <tbody>
             {lines.map((l) => (
-              <GameRow key={`${l.date}-${l.game}`} l={l} unlocked={unlocked} />
+              <GameRow key={`${l.date}-${l.game}`} l={l} unlocked={unlocked} jungles={jungles} />
             ))}
           </tbody>
         </table>

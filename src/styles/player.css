@@ -43,9 +43,6 @@
 .pp-fact .otb {
   margin-right: 0;
 }
-.pp-fact .pooltag {
-  margin-left: 0;
-}
 .pp-role {
   display: inline-flex;
   align-items: center;
@@ -57,6 +54,17 @@
   width: 18px;
   height: 18px;
   color: var(--sand);
+}
+
+/* "Main" beside a main role */
+.pp-tag {
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mute);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
 /* sections */
@@ -90,6 +98,73 @@
   color: var(--mute);
   font-size: 13px;
   line-height: 1.3;
+}
+
+/* Stats by role, Champions and Games have every stat there is: headings wrap and cells are tighter, so on a laptop they fit without scrolling */
+.rt.st.pp-dense thead th {
+  white-space: normal;
+}
+.rt.st.pp-dense thead .thl {
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 3px;
+  line-height: 1.2;
+}
+.rt.st.pp-dense td.snum {
+  padding-inline: 4px;
+}
+.rt.st.pp-dense tbody th,
+.rt.st.pp-dense td.pp-left,
+.rt.st.pp-dense thead .sticky .thl,
+.rt.st.pp-dense thead .pp-left .thl {
+  padding-inline: 6px;
+}
+@media (min-width: 641px) and (max-width: 1439px) {
+  .rt.st.pp-dense th,
+  .rt.st.pp-dense td {
+    font-size: 14px;
+  }
+  .rt.st.pp-dense small {
+    font-size: 12px;
+  }
+}
+/* narrower still: the opponent's champion is named, so its picture is the first thing to go */
+@media (min-width: 641px) and (max-width: 1365px) {
+  .rt.st.pp-dense .pp-vs .hx {
+    display: none;
+  }
+  .rt.st.pp-dense thead .thl {
+    padding-inline: 2px;
+  }
+  .rt.st.pp-dense td.snum {
+    padding-inline: 3px;
+  }
+  .rt.st.pp-dense tbody th,
+  .rt.st.pp-dense td.pp-left,
+  .rt.st.pp-dense thead .sticky .thl,
+  .rt.st.pp-dense thead .pp-left .thl {
+    padding-inline: 4px;
+  }
+}
+/* what a jungler's team took: words, so they may wrap */
+.rt.st.pp-dense td.pp-took {
+  min-width: 112px;
+  white-space: normal;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+/* the jungle-only stats, under Stats by role */
+.pp-obj {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: var(--mute);
+}
+.pp-obj b {
+  color: var(--ink);
 }
 
 /* tables */

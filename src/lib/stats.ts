@@ -414,6 +414,27 @@ export function aggregate(nights: StatNight[], role: Role | null = null): { play
   };
 }
 
+/**
+ * One player's row over just the games `keep` picks out, or null if there are
+ * none. Every game counts in full, as in the champion rows: support games are
+ * only set apart when a player's roles are added together (see playerCounts).
+ */
+export function playerRow(nights: StatNight[], player: string, keep: (line: StatLine, date: string, game: number) => boolean): PlayerRow | null {
+  const t = emptyTotals();
+  const champs = new Map<string, number>();
+  for (const n of nights) {
+    for (const g of n.games) {
+      for (const side of ['blue', 'red'] as const) {
+        const line = g[side].find((l) => l.player === player);
+        if (!line || !keep(line, n.date, g.game)) continue;
+        add(t, line, g[side], g.winner === side, minutesOf(g.duration), g.objectives?.[side]);
+        champs.set(line.champ, (champs.get(line.champ) ?? 0) + 1);
+      }
+    }
+  }
+  return t.games ? { player, champs: countDesc(champs), ...rates(t) } : null;
+}
+
 // ---------- single-game records ----------
 
 /** One player's line in one game, with what's needed to work out shares and rates. */

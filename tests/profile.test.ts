@@ -62,6 +62,25 @@ describe('playerProfile', () => {
     expect(ann.lines.map((l) => l.goldDiff)).toEqual([0, 2680, 0, -1076]);
   });
 
+  it('gives each game every stat for that game alone, support games included', () => {
+    const [vi, garen, support] = ann.lines.map((l) => l.stats);
+    expect(ann.lines.map((l) => [l.stats.player, l.stats.games, l.stats.wins])).toEqual([
+      ['Ann', 1, 0],
+      ['Ann', 1, 1],
+      ['Ann', 1, 1],
+      ['Ann', 1, 1],
+    ]);
+    // 10/0/4 with 12,680 gold in 30 minutes, on a team with 18 kills. No deaths counts as one.
+    expect(garen).toMatchObject({ kda: 14, avgK: 10, avgD: 0, avgA: 4, csm: 5, gpm: 12_680 / 30, kp: 14 / 18, dmgShare: 0.2, dpm: 500 });
+    expect(vi.kda).toBeCloseTo(4 / 6, 10);
+    // All roles leaves most of a support game out; the game itself must not.
+    expect(support).toMatchObject({ kda: 14 / 3, csm: 5, vspm: 3 });
+    for (const r of ann.roles) {
+      const own = ann.lines.filter((l) => l.line.role === r.role).map((l) => l.stats);
+      for (const key of ['avgK', 'avgD', 'avgA'] as const) expect(own.reduce((s, x) => s + (x[key] ?? NaN), 0) / own.length).toBeCloseTo(r.stats[key] ?? NaN, 10);
+    }
+  });
+
   it('has the same rows as the Stats tables, one per role played in map order', () => {
     const row = (role: Role | null) => aggregate(sources.stats.nights, role).players.find((r) => r.player === 'Ann');
     expect(ann.all).toEqual(row(null));
@@ -81,15 +100,26 @@ describe('playerProfile', () => {
   });
 
   it('groups champions, most played first then A to Z', () => {
-    expect(ann.champions.map((c) => [c.champ, c.games, c.wins, c.losses, c.roles])).toEqual([
+    expect(ann.champions.map((c) => [c.champ, c.stats.games, c.stats.wins, c.stats.losses, c.roles])).toEqual([
       ['Zac', 2, 2, 0, ['top', 'sp']],
       ['Garen', 1, 1, 0, ['top']],
       ['Vi', 1, 0, 1, ['jg']],
     ]);
     // Totals, not an average of averages: (3 + 5 + 0 + 14) ÷ (2 + 3). No deaths counts as one.
-    expect(ann.champions.map((c) => c.kda)).toEqual([22 / 5, 14, 4 / 6]);
+    expect(ann.champions.map((c) => c.stats.kda)).toEqual([22 / 5, 14, 4 / 6]);
     const zac = ann.lines.filter((l) => l.line.champ === 'Zac').map((l) => l.score ?? NaN);
     expect(ann.champions[0].score).toBeCloseTo((zac[0] + zac[1]) / 2, 10);
+  });
+
+  it('has every stat for each champion, as the champion table on Stats works it out', () => {
+    // Only Ann has played these, so the two must agree: Zac's support game counts in full in both.
+    const { champs } = aggregate(sources.stats.nights);
+    for (const c of ann.champions) {
+      const { champ, players: by, ...rates } = champs.find((x) => x.champ === c.champ)!;
+      expect(by.map(([p]) => p)).toEqual(['Ann']);
+      expect(c.stats).toEqual({ player: 'Ann', champs: [[champ, rates.games]], ...rates });
+    }
+    expect(ann.champions[0].stats).toMatchObject({ csm: 5, vspm: 110 / 60, coreGames: 2 });
   });
 
   it('counts games and results with and against each player', () => {
