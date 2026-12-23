@@ -219,7 +219,11 @@
             { "player": "Ridwan", "champ": "Xerath", "role": "mid", "k": 9, "d": 8, "a": 7, "cs": 227, "gold": 13792, "dmg": 27146, "vision": 8, "turrets": 3223, "taken": 20234, "multi": 1, "firstBlood": false },
             { "player": "Siv", "champ": "Aphelios", "role": "adc", "k": 2, "d": 9, "a": 8, "cs": 182, "gold": 9950, "dmg": 16897, "vision": 20, "turrets": 355, "taken": 20135, "multi": 1, "firstBlood": false },
             { "player": "Farsh", "champ": "Blitzcrank", "role": "sp", "k": 1, "d": 8, "a": 9, "cs": 31, "gold": 7214, "dmg": 8966, "vision": 69, "turrets": 0, "taken": 23803, "multi": 1, "firstBlood": false }
-          ]
+          ],
+          "objectives": {
+            "blue": { "towers": 7, "inhibitors": 1, "barons": 0, "dragons": 2, "elders": 0, "heralds": 1, "grubs": 3 },
+            "red": { "towers": 4, "inhibitors": 0, "barons": 0, "dragons": 2, "elders": 0, "heralds": 0, "grubs": 0 }
+          }
         }
       ]
     }
