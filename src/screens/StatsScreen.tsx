@@ -9,7 +9,7 @@ import { load, save } from '../lib/storage.ts';
 import { medals, minGamesForStars, type Medal } from '../lib/medals.ts';
 import { ROLES, ROLE_NAME, ROLE_SHORT, roleWord, type Role } from '../lib/roles.ts';
 import type { Player } from '../lib/roster.ts';
-import { OBJECTIVE_COLS, PLAYER_COLS, RECORD_INFO, cellText, dec1, int, pct, thou, type Col } from '../lib/statformat.ts';
+import { PLAYER_COLS, RECORD_INFO, cellText, dec1, int, pct, thou, type Col } from '../lib/statformat.ts';
 import {
   aggregate,
   champKey,
@@ -46,14 +46,10 @@ const NOT_FOR_SUPPORT = new Set(['csm', 'turretDmg']);
 const SHORT_PLAYER = new Set(['games', 'winRate', 'kda', 'avgK', 'avgD', 'avgA', 'csm', 'kp', 'dpm']);
 const SHORT_CHAMP = new Set(['games', 'winRate', 'kda', 'csm', 'dpm']);
 
-/**
- * The columns to show: the short version keeps the basics; supports drop CS
- * and turret damage; in the full version junglers gain their team's objectives.
- */
+/** The columns to show: the short version keeps the basics, and supports drop CS and turret damage. */
 function colsFor<R extends PlayerRow | ChampRow>(cols: Col<R>[], role: Role | 'all', full: boolean, short: Set<string>): Col<R>[] {
   let out = full ? cols : cols.filter((c) => short.has(c.key));
   if (role === 'sp') out = out.filter((c) => !NOT_FOR_SUPPORT.has(c.key));
-  if (role === 'jg' && full) out = [...out, ...OBJECTIVE_COLS];
   return out;
 }
 

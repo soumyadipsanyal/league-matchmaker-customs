@@ -123,40 +123,22 @@ function SideBox({ side, game, lines, showScores }: { side: Side; game: StatGame
   );
 }
 
+/** The objectives shown under a game. The file has more, but the organiser doesn't want them on the site. */
 const OBJECTIVES = [
   ['towers', 'Towers'],
   ['inhibitors', 'Inhibitors'],
-  ['dragons', 'Dragons'],
-  ['barons', 'Barons'],
-  ['heralds', 'Heralds'],
-  ['grubs', 'Void grubs'],
 ] as const satisfies readonly (readonly [keyof TeamObjectives, string])[];
 
-/** "8–9": blue's number, then red's, in their colours. */
-function Pair({ blue, red }: { blue: number; red: number }) {
-  return (
-    <>
-      <b className="blue">{blue}</b>–<b className="red">{red}</b>
-    </>
-  );
-}
-
-/** Both sides' objectives on one line, blue first. */
+/** What each side destroyed, on one line: blue's number, then red's, in their colours. */
 function Objectives({ blue, red }: { blue: TeamObjectives; red: TeamObjectives }) {
   return (
     <p className="bx-obj">
-      <span className="sr">Objectives, Blue side first: </span>
+      <span className="sr">Destroyed, Blue side first: </span>
       {OBJECTIVES.map(([key, label], i): ReactNode => (
         <span key={key}>
           {i > 0 && ' · '}
           <span className="bx-o">
-            {label} <Pair blue={blue[key]} red={red[key]} />
-            {key === 'dragons' && (blue.elders > 0 || red.elders > 0) && (
-              <>
-                {' '}
-                (Elder <Pair blue={blue.elders} red={red.elders} />)
-              </>
-            )}
+            {label} <b className="blue">{blue[key]}</b>–<b className="red">{red[key]}</b>
           </span>
         </span>
       ))}

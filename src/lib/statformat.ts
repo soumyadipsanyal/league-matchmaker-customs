@@ -3,7 +3,7 @@
  * tables, a player's page and Match history, so a number reads the same
  * wherever it appears.
  */
-import type { PlayerRow, Rates, RecordKey } from './stats.ts';
+import type { PlayerRow, RecordKey } from './stats.ts';
 
 /** Turns a stat into text; unknowns show as a dash. */
 export type Fmt = (v: number | null) => string;
@@ -48,15 +48,6 @@ export const PLAYER_COLS: Col<PlayerRow>[] = [
   { key: 'firstBloods', label: 'FB', title: 'First blood kills', value: (r) => r.firstBloods, fmt: int },
   { key: 'quadras', label: 'Quadras', title: 'Games where their biggest multi-kill was a quadra kill', value: (r) => r.quadras, fmt: int },
   { key: 'pentas', label: 'Pentas', title: 'Games where they got a penta kill', value: (r) => r.pentas, fmt: int },
-];
-
-/** What a jungler's team took, per game: extra stats for games played as jungle. */
-export const OBJECTIVE_COLS: Col<Rates>[] = [
-  { key: 'drakesPg', label: 'Drakes', title: 'Elemental drakes their team took per game (Elder not included)', value: (r) => r.drakesPg, fmt: dec1 },
-  { key: 'grubsPg', label: 'Grubs', title: 'Void grubs their team took per game', value: (r) => r.grubsPg, fmt: dec1 },
-  { key: 'heraldsPg', label: 'Heralds', title: 'Rift Heralds their team took per game', value: (r) => r.heraldsPg, fmt: dec1 },
-  { key: 'baronsPg', label: 'Barons', title: 'Barons their team took per game', value: (r) => r.baronsPg, fmt: dec1 },
-  { key: 'eldersPg', label: 'Elders', title: 'Elder dragons their team took per game', value: (r) => r.eldersPg, fmt: dec1 },
 ];
 
 /** How each single-game record is named and shown. */

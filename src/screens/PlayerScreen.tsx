@@ -26,7 +26,7 @@ import { RECENT_NIGHTS, type RecordsFile, type SitOutHistory } from '../lib/reco
 import { ROLES, ROLE_NAME, roleWord, type Role } from '../lib/roles.ts';
 import { oneTrickChamps, type Player, type PublicPlayer } from '../lib/roster.ts';
 import { playerHref } from '../lib/routes.ts';
-import { OBJECTIVE_COLS, PLAYER_COLS, RECORD_INFO, cellText, dec1, int, pct, thou, type Col } from '../lib/statformat.ts';
+import { PLAYER_COLS, RECORD_INFO, cellText, dec1, int, pct, thou, type Col } from '../lib/statformat.ts';
 import { champKey, type PlayerRow, type StatLine, type StatsFile } from '../lib/stats.ts';
 
 const STATS = statsData as StatsFile;
@@ -238,7 +238,6 @@ function ByRole({ p, all, full, unlocked, showScores, drop }: {
       </td>
     );
   };
-  const jungle = p.roles.find((r) => r.role === 'jg')?.stats;
   return (
     <Section id="pp-roles-h" title="Stats by role">
       <p className="note">
@@ -282,16 +281,6 @@ function ByRole({ p, all, full, unlocked, showScores, drop }: {
           </tbody>
         </table>
       </div>
-      {jungle && jungle.drakesPg !== null && (
-        <p className="pp-obj">
-          <span>Team objectives per jungle game:</span>
-          {OBJECTIVE_COLS.map((c) => (
-            <span key={c.key} title={c.title}>
-              {c.label} <b>{cellText(c, jungle)}</b>
-            </span>
-          ))}
-        </p>
-      )}
     </Section>
   );
 }
@@ -364,14 +353,7 @@ const IN_ONE_GAME: Record<string, { title: string; total?: { label: string; show
 /** By size: nothing below a double is worth a word. */
 const MULTI_KILL = ['–', '–', 'Double', 'Triple', 'Quadra', 'Penta'];
 
-/** What their team took in a jungle game: "2 drakes, 1 baron", breaking only after a comma. */
-function objectivesText(stats: PlayerRow): string {
-  if (stats.drakesPg === null) return '–';
-  const took = OBJECTIVE_COLS.map((c) => ({ n: Number(c.value(stats)), one: c.label.slice(0, -1).toLowerCase() })).filter((x) => x.n > 0);
-  return took.length ? took.map((x) => plural(x.n, x.one).replace(' ', '\u00a0')).join(', ') : 'None';
-}
-
-function GameRow({ l, showScores, jungles }: { l: ProfileGame; showScores: boolean; jungles: boolean }) {
+function GameRow({ l, showScores }: { l: ProfileGame; showScores: boolean }) {
   const { line, opponent, goldDiff, stats } = l;
   return (
     <tr>
@@ -425,13 +407,11 @@ function GameRow({ l, showScores, jungles }: { l: ProfileGame; showScores: boole
       <td className="snum">
         <span className={goldDiff === null || goldDiff === 0 ? undefined : goldDiff > 0 ? 'pp-good' : 'pp-bad'}>{signed(goldDiff)}</span>
       </td>
-      {jungles && <td className="pp-left pp-took">{line.role === 'jg' ? objectivesText(stats) : '–'}</td>}
     </tr>
   );
 }
 
 function Games({ lines, showScores }: { lines: ProfileGame[]; showScores: boolean }) {
-  const jungles = lines.some((l) => l.line.role === 'jg');
   return (
     <Section id="pp-games-h" title="Games">
       <div className="scroll sscroll">
@@ -460,16 +440,11 @@ function Games({ lines, showScores }: { lines: ProfileGame[]; showScores: boolea
                 Opponent
               </Head>
               <Head title="Their gold minus the opponent's, at the end of the game">Gold diff</Head>
-              {jungles && (
-                <Head left title="What their team took, in the games they jungled">
-                  Objectives
-                </Head>
-              )}
             </tr>
           </thead>
           <tbody>
             {lines.map((l) => (
-              <GameRow key={`${l.date}-${l.game}`} l={l} showScores={showScores} jungles={jungles} />
+              <GameRow key={`${l.date}-${l.game}`} l={l} showScores={showScores} />
             ))}
           </tbody>
         </table>

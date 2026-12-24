@@ -32,7 +32,10 @@ export interface StatLine {
   firstBlood?: boolean;
 }
 
-/** A team's objectives, from the scoreboard's "Bans + objectives" icons. */
+/**
+ * A team's objectives, from the scoreboard's "Bans + objectives" icons. Match
+ * history shows the towers and inhibitors; the rest is only kept on record.
+ */
 export interface TeamObjectives {
   towers: number;
   inhibitors: number;
@@ -137,7 +140,7 @@ export function validateStats(data: unknown): string[] {
 interface Totals {
   games: number;
   wins: number;
-  /** Games whose kills, CS, gold, damage, shares and objectives count (see Counts). */
+  /** Games whose kills, CS, gold, damage and shares count (see Counts). */
   coreGames: number;
   k: number;
   d: number;
@@ -167,13 +170,6 @@ interface Totals {
   multiGames: number;
   quadras: number;
   pentas: number;
-  /** The player's team's objectives, over games where they were typed in. */
-  objGames: number;
-  drakes: number;
-  elders: number;
-  heralds: number;
-  grubs: number;
-  barons: number;
 }
 
 const emptyTotals = (): Totals => ({
@@ -203,12 +199,6 @@ const emptyTotals = (): Totals => ({
   multiGames: 0,
   quadras: 0,
   pentas: 0,
-  objGames: 0,
-  drakes: 0,
-  elders: 0,
-  heralds: 0,
-  grubs: 0,
-  barons: 0,
 });
 
 export interface Rates {
@@ -243,12 +233,6 @@ export interface Rates {
   /** Games whose largest multi-kill was a quadra / a penta. */
   quadras: number | null;
   pentas: number | null;
-  /** The team's objectives per game (elemental drakes, Elder, heralds, void grubs, barons). */
-  drakesPg: number | null;
-  eldersPg: number | null;
-  heraldsPg: number | null;
-  grubsPg: number | null;
-  baronsPg: number | null;
 }
 
 function rates(t: Totals): Rates {
@@ -275,11 +259,6 @@ function rates(t: Totals): Rates {
     firstBloods: t.fbGames ? t.fb : null,
     quadras: t.multiGames ? t.quadras : null,
     pentas: t.multiGames ? t.pentas : null,
-    drakesPg: t.objGames ? t.drakes / t.objGames : null,
-    eldersPg: t.objGames ? t.elders / t.objGames : null,
-    heraldsPg: t.objGames ? t.heralds / t.objGames : null,
-    grubsPg: t.objGames ? t.grubs / t.objGames : null,
-    baronsPg: t.objGames ? t.barons / t.objGames : null,
   };
 }
 
@@ -313,7 +292,7 @@ export function gamesBehind(row: Rates, key: string): number {
   return key === 'vspm' ? row.visionGames : row.coreGames;
 }
 
-function add(t: Totals, line: StatLine, team: StatLine[], won: boolean, minutes: number, obj?: TeamObjectives, counts: Counts = EVERYTHING) {
+function add(t: Totals, line: StatLine, team: StatLine[], won: boolean, minutes: number, counts: Counts = EVERYTHING) {
   t.games++;
   if (won) t.wins++;
   if (typeof line.firstBlood === 'boolean') {
@@ -353,14 +332,6 @@ function add(t: Totals, line: StatLine, team: StatLine[], won: boolean, minutes:
     t.taken += line.taken;
     t.teamTaken += team.reduce((s, l) => s + (l.taken as number), 0);
   }
-  if (obj) {
-    t.objGames++;
-    t.drakes += obj.dragons - obj.elders;
-    t.elders += obj.elders;
-    t.heralds += obj.heralds;
-    t.grubs += obj.grubs;
-    t.barons += obj.barons;
-  }
 }
 
 export interface PlayerRow extends Rates {
@@ -396,11 +367,11 @@ export function aggregate(nights: StatNight[], role: Role | null = null): { play
         for (const line of team) {
           if (role && line.role !== role) continue;
           const p = players.get(line.player) ?? { t: emptyTotals(), champs: new Map() };
-          add(p.t, line, team, g.winner === side, minutes, g.objectives?.[side], playerCounts(line, role));
+          add(p.t, line, team, g.winner === side, minutes, playerCounts(line, role));
           p.champs.set(line.champ, (p.champs.get(line.champ) ?? 0) + 1);
           players.set(line.player, p);
           const c = champs.get(line.champ) ?? { t: emptyTotals(), players: new Map() };
-          add(c.t, line, team, g.winner === side, minutes, g.objectives?.[side]);
+          add(c.t, line, team, g.winner === side, minutes);
           c.players.set(line.player, (c.players.get(line.player) ?? 0) + 1);
           champs.set(line.champ, c);
         }
@@ -427,7 +398,7 @@ export function playerRow(nights: StatNight[], player: string, keep: (line: Stat
       for (const side of ['blue', 'red'] as const) {
         const line = g[side].find((l) => l.player === player);
         if (!line || !keep(line, n.date, g.game)) continue;
-        add(t, line, g[side], g.winner === side, minutesOf(g.duration), g.objectives?.[side]);
+        add(t, line, g[side], g.winner === side, minutesOf(g.duration));
         champs.set(line.champ, (champs.get(line.champ) ?? 0) + 1);
       }
     }

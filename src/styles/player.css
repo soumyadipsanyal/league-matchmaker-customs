@@ -146,26 +146,6 @@
     padding-inline: 4px;
   }
 }
-/* what a jungler's team took: words, so they may wrap */
-.rt.st.pp-dense td.pp-took {
-  min-width: 112px;
-  white-space: normal;
-  font-size: 13px;
-  line-height: 1.3;
-}
-
-/* the jungle-only stats, under Stats by role */
-.pp-obj {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 14px;
-  margin: 10px 0 0;
-  font-size: 14px;
-  color: var(--mute);
-}
-.pp-obj b {
-  color: var(--ink);
-}
 
 /* tables */
 .rt.st .pp-left {
