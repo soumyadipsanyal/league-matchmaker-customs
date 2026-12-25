@@ -197,17 +197,21 @@ describe('notes after a swap by hand', () => {
   const DRAWN = 'That was drawn before the teams were made: fewest sit-outs first, then a fair draw.';
   const RULE = ' Nobody sits out twice before everyone has once.';
 
-  it('says who the draw had when the bench was changed', () => {
+  it('says who the draw had when the bench was changed, to the organiser only', () => {
     const t = teams([byHand({ ...HOME, out: ['K'] }, 'AK'), { ...HOME, out: ['L'] }]);
-    expect(texts(teamNotes(t, 0, roster), 'out')).toEqual(['A sits out this game. That was changed by hand: the draw had K.']);
+    expect(texts(teamNotes(t, 0, roster, true), 'out')).toEqual(['A sits out this game. That was changed by hand: the draw had K.']);
+    // Everyone else just sees who sits out, and no reason that isn't true.
+    expect(texts(teamNotes(t, 0, roster), 'out')).toEqual(['A sits out this game.']);
     // Game 2 was drawn, but the rule may not hold for the night any more.
-    expect(texts(teamNotes(t, 1, roster), 'out')).toEqual([`L sits out this game. ${DRAWN}`]);
+    for (const organiser of [true, false]) expect(texts(teamNotes(t, 1, roster, organiser), 'out')).toEqual([`L sits out this game. ${DRAWN}`]);
   });
 
   it('leaves the draw alone when only the teams were changed', () => {
     const t = teams([byHand({ ...HOME, out: ['K'] }, 'AF'), byHand({ ...HOME, out: ['L'] }, 'BL', 'BL', 'CD')]);
-    expect(texts(teamNotes(t, 0, roster), 'out')).toEqual([`K sits out this game. ${DRAWN}`]);
-    expect(texts(teamNotes(t, 1, roster), 'out')).toEqual([`L sits out this game. ${DRAWN}${RULE}`]);
+    for (const organiser of [true, false]) {
+      expect(texts(teamNotes(t, 0, roster, organiser), 'out')).toEqual([`K sits out this game. ${DRAWN}`]);
+      expect(texts(teamNotes(t, 1, roster, organiser), 'out')).toEqual([`L sits out this game. ${DRAWN}${RULE}`]);
+    }
   });
 
   it("gives the team maker's reasons only for what it decided", () => {
@@ -234,7 +238,7 @@ describe('notes after a swap by hand', () => {
 
 describe('rules a swap by hand breaks', () => {
   const POOLS = new Map([...roster].map(([name, p]) => [name, { ...p, topPool: 'AFK'.includes(name) ? 1 : 2 }]));
-  const warned = (t: Teams, i = 0, unlocked = true) => swapWarnings(t, i, POOLS, unlocked);
+  const warned = (t: Teams, i = 0) => swapWarnings(t, i, POOLS);
 
   it('says nothing without swaps, or when they break nothing', () => {
     expect(warned(teams([game('B A C D E', 'F G H I J')], { priority: ['A'] }))).toEqual([]);
@@ -266,10 +270,8 @@ describe('rules a swap by hand breaks', () => {
     expect(warned(teams([byHand(HOME, 'CD')], { priority: ['C', 'D'], locks: { D: 'mid' } }))).toEqual(['C was off main in their last game too.']);
   });
 
-  it('top laners from different pools, once unlocked', () => {
-    const t = teams([byHand({ ...HOME, out: ['L'] }, 'AL')]);
-    expect(warned(t)).toEqual(['L and F are from different top-lane pools.']);
-    expect(warned(t, 0, false)).toEqual([]);
+  it('top laners from different pools', () => {
+    expect(warned(teams([byHand({ ...HOME, out: ['L'] }, 'AL')]))).toEqual(['L and F are from different top-lane pools.']);
     // The same pool, or a clash that was there before the swap.
     expect(warned(teams([byHand({ ...HOME, out: ['K'] }, 'AK')]))).toEqual([]);
     expect(warned(teams([byHand(game('C B A D E', 'F G H I J'), 'BG')]))).toEqual([]);

@@ -45,10 +45,12 @@ const rolesIn = (g: TeamsGame) => new Map([...g.blue, ...g.red].map((p) => [p.na
 /**
  * Plain-words notes on one game: who sits out and why, requested roles, who
  * was first in line for a main role, and who is off their main role. Names and
- * roles only, so it reads the same locked or unlocked. The team maker's reasons
+ * roles only, so it can be read locked or unlocked. The team maker's reasons
  * are only given for what it decided, never for what a swap by hand changed.
+ * `showSwaps` (for the organiser only) says so when that was the bench; without
+ * it, the note just names who sits out.
  */
-export function teamNotes(teams: Teams, gameIndex: number, pub: ReadonlyMap<string, PublicPlayer>): TeamNote[] {
+export function teamNotes(teams: Teams, gameIndex: number, pub: ReadonlyMap<string, PublicPlayer>, showSwaps = false): TeamNote[] {
   const game = teams.games[gameIndex];
   if (!game) return [];
   const earlier = teams.games.slice(0, gameIndex);
@@ -90,10 +92,12 @@ export function teamNotes(teams: Teams, gameIndex: number, pub: ReadonlyMap<stri
   if (game.out.length) {
     const drawn = (g: TeamsGame) => andList(g.out) === andList(beforeSwaps(g).out);
     const why = drawn(game)
-      ? 'That was drawn before the teams were made: fewest sit-outs first, then a fair draw.'
-      : `That was changed by hand: the draw had ${andList(made.out)}.`;
+      ? ' That was drawn before the teams were made: fewest sit-outs first, then a fair draw.'
+      : showSwaps
+        ? ` That was changed by hand: the draw had ${andList(made.out)}.`
+        : '';
     const rule = gameIndex > 0 && [...earlier, game].every(drawn) ? ' Nobody sits out twice before everyone has once.' : '';
-    out.push({ kind: 'out', text: `${andList(game.out)} ${game.out.length === 1 ? 'sits' : 'sit'} out this game. ${why}${rule}` });
+    out.push({ kind: 'out', text: `${andList(game.out)} ${game.out.length === 1 ? 'sits' : 'sit'} out this game.${why}${rule}` });
   }
   return [...out, ...requests, ...firstInLine, ...off];
 }
@@ -101,10 +105,10 @@ export function teamNotes(teams: Teams, gameIndex: number, pub: ReadonlyMap<stri
 /**
  * The team maker's rules that this game's swaps by hand break, a sentence
  * each. Only what the swaps changed: a rule it had already had to break itself
- * isn't mentioned again. Top-lane pools hint at who is rated alike, so they
- * only come up when `unlocked`.
+ * isn't mentioned again. For the organiser only: top-lane pools hint at who is
+ * rated alike.
  */
-export function swapWarnings(teams: Teams, gameIndex: number, pub: ReadonlyMap<string, PublicPlayer>, unlocked: boolean): string[] {
+export function swapWarnings(teams: Teams, gameIndex: number, pub: ReadonlyMap<string, PublicPlayer>): string[] {
   const game = teams.games[gameIndex];
   if (!game?.swaps?.length) return [];
   const made = beforeSwaps(game);
@@ -136,7 +140,7 @@ export function swapWarnings(teams: Teams, gameIndex: number, pub: ReadonlyMap<s
     const [a, b] = tops(g).map((name) => pub.get(name)?.topPool);
     return Boolean(a && b && a !== b);
   };
-  if (unlocked && poolsClash(game) && !poolsClash(made)) lines.push(`${andList(tops(game))} are from different top-lane pools.`);
+  if (poolsClash(game) && !poolsClash(made)) lines.push(`${andList(tops(game))} are from different top-lane pools.`);
 
   // Requested roles come first.
   for (const [name, role] of rolesIn(game)) {

@@ -168,13 +168,19 @@ describe('agreeing with the team maker', () => {
 });
 
 describe('the Teams tab', () => {
+  /** What each level of unlocking gives the screen. */
+  const LEVELS = {
+    locked: { rated: null, organiser: false },
+    'normal password': { rated: PEOPLE, organiser: false },
+    organiser: { rated: PEOPLE, organiser: true },
+  };
   const nothing = () => {};
-  const shown = (t: Teams, more: Partial<ComponentProps<typeof TeamsScreen>> = {}) =>
+  const shown = (t: Teams, level: keyof typeof LEVELS, more: Partial<ComponentProps<typeof TeamsScreen>> = {}) =>
     renderToStaticMarkup(
       createElement(TeamsScreen, {
+        ...LEVELS[level],
         teams: t,
         pub: PEOPLE,
-        rated: null,
         drop: 0.15,
         gameIndex: 0,
         onGame: nothing,
@@ -183,7 +189,6 @@ describe('the Teams tab', () => {
         onUndoSwap: nothing,
         busy: false,
         notice: '',
-        organiser: false,
         savedAs: 0,
         nextSave: 1,
         updates: 0,
@@ -192,25 +197,42 @@ describe('the Teams tab', () => {
         onUpdate: nothing,
         ...more,
       }),
-    );
+    ).replace(/<!-- -->/g, '');
+  /** Two swaps: one between the teams, one with the bench. */
   const swapped = teams([swap(GAME, 'AF', 'BK')]);
 
-  it('offers to swap, and says nothing about swaps until there are any', () => {
-    const html = shown(teams([GAME]));
+  it.each(['locked', 'normal password'] as const)('shows the teams as they are, and nothing about swapping: %s', (level) => {
+    for (const html of [shown(teams([GAME]), level), shown(swapped, level), shown(swapped, level, { updates: 2 })]) {
+      expect(html).not.toMatch(/swap|by hand|undo|sw-|Update game|Save as/i);
+    }
+    const html = shown(swapped, level);
+    expect(html).toContain('Top: F for blue, A for red. Jungle: K for blue, G for red.');
+    expect(html).toContain('Sitting out: B and L');
+    expect(html).toContain('<li>B and L sit out this game.</li>');
+  });
+
+  it('gives no numbers away while locked, and only the ones now with the normal password', () => {
+    expect(shown(swapped, 'locked')).not.toMatch(/Gap|Balance score|\d\.\d/);
+    expect(shown(swapped, 'normal password')).toMatch(/Balance score \d/);
+    expect(shown(swapped, 'normal password')).not.toMatch(/Balance score [\d.]+, was/);
+  });
+
+  it('offers the organiser to swap, and says nothing about swaps until there are any', () => {
+    const html = shown(teams([GAME]), 'organiser');
     expect(html).toContain('>Swap players<');
     expect(html).not.toMatch(/by hand|>Undo/);
   });
 
-  it('lists the swaps with an Undo, and gives no numbers away while locked', () => {
-    const html = shown(swapped);
+  it('lists the swaps with an Undo, and says who the draw had', () => {
+    const html = shown(swapped, 'organiser');
     expect(html).toContain('Swapped by hand: A and F; B and K.');
     expect(html).toContain('>Undo last<');
-    expect(shown(teams([swap(GAME, 'AF')]))).toContain('>Undo<');
-    expect(html).not.toMatch(/Gap|Balance score|\d\.\d/);
+    expect(html).toContain('<li>B and L sit out this game. That was changed by hand: the draw had K and L.</li>');
+    expect(shown(teams([swap(GAME, 'AF')]), 'organiser')).toContain('>Undo<');
   });
 
-  it('shows the balance before and after once unlocked', () => {
-    const html = shown(swapped, { rated: PEOPLE });
+  it('shows the balance before and after', () => {
+    const html = shown(swapped, 'organiser');
     const now = gameView(swapped.games[0], PEOPLE, 0.15)!.numbers;
     const before = gameView(GAME, PEOPLE, 0.15)!.numbers;
     const two = (n: number) => String(Number(n.toFixed(2)));
@@ -220,16 +242,14 @@ describe('the Teams tab', () => {
     expect([gap, wasGap, score, wasScore].map((n) => two(Number(n)))).toEqual([now.teamGap, before.teamGap, now.score, before.score].map(two));
   });
 
-  it('lets the organiser correct a game saved before the swap, or save it as another', () => {
-    const plain = shown(swapped, { organiser: true, nextSave: 3 });
+  it('can correct a game saved before the swap, or save it as another', () => {
+    const plain = shown(swapped, 'organiser', { nextSave: 3 });
     expect(plain).toContain('>Save as game 3<');
     expect(plain).not.toContain('Update game');
-    const html = shown(swapped, { organiser: true, nextSave: 3, updates: 2 }).replace(/<!-- -->/g, '');
+    const html = shown(swapped, 'organiser', { nextSave: 3, updates: 2 });
     expect(html).toContain('>Update game 2<');
     expect(html).toContain('>Save as game 3<');
     expect(html).toContain('You saved this as game 2 before changing it.');
-    // Nobody else sees either.
-    expect(shown(swapped, { updates: 2 })).not.toMatch(/Update game|Save as/);
   });
 });
 

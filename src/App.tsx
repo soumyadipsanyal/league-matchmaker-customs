@@ -413,9 +413,9 @@ export function App() {
     }
   }
 
-  /** Changes the game on screen by hand: two players trade places, or the last swap is undone. The other games stay as they are. */
+  /** Organiser only: changes the game on screen by hand. Two players trade places, or the last swap is undone; the other games stay as they are. */
   function changeShown(change: (g: TeamsGame, champFor: ChampFor) => TeamsGame) {
-    if (!teams || !shownGame) return;
+    if (!organiser || !teams || !shownGame) return;
     const changed = change(shownGame, champsFor(ROSTER, teams.allowed));
     if (changed === shownGame) return;
     // If tonight's record has the lineup as it was, remember that: saving can then correct that game instead of adding one.

@@ -25,12 +25,12 @@ interface Props {
   gameIndex: number;
   onGame: (i: number) => void;
   onShuffle: () => void;
-  /** Two players in the game on screen trade places. */
+  /** Two players in the game on screen trade places. For the organiser only, like undoing it. */
   onSwap: (a: string, b: string) => void;
   onUndoSwap: () => void;
   busy: boolean;
   notice: string;
-  /** Unlocked with the master password: Save is available. */
+  /** Unlocked with the master password: Swap players and Save are available. */
   organiser: boolean;
   /** If the game on screen is already in today's record, its number there (else 0). */
   savedAs: number;
@@ -88,9 +88,16 @@ export function TeamsScreen({
   /** The first of the two, once tapped, and the game it was tapped in. */
   const [first, setFirst] = useState<{ name: string; board: string } | null>(null);
 
+  function swapMode(on: boolean) {
+    setSwapping(on);
+    setFirst(null);
+  }
+  // Swapping is the organiser's alone, so locking ends it, half-made swap and all.
+  if (swapping && !organiser) swapMode(false);
+
   const game = teams?.games[Math.min(gameIndex, teams.games.length - 1)] ?? null;
   const view = game && rated ? gameView(game, rated, drop, teams?.adjust) : null;
-  const before = teams && game?.swaps?.length && rated ? gameView(beforeSwaps(game, champsFor(rated, teams.allowed)), rated, drop, teams.adjust) : null;
+  const before = organiser && teams && game?.swaps?.length && rated ? gameView(beforeSwaps(game, champsFor(rated, teams.allowed)), rated, drop, teams.adjust) : null;
   const saving = saveStatus?.state === 'saving';
   const board = `${teams?.seq ?? 0}:${gameIndex}`;
   const picked = swapping && first?.board === board ? first.name : null;
@@ -153,17 +160,19 @@ export function TeamsScreen({
                   locks={teams.locks}
                   pick={swapping ? { picked, disabled: busy || saving, onPick: pick } : undefined}
                 />
-                <SwapBar
-                  teams={teams}
-                  gameIndex={gameIndex}
-                  pub={pub}
-                  swapping={swapping}
-                  picked={picked}
-                  now={view}
-                  before={before}
-                  disabled={busy || saving}
-                  onUndo={onUndoSwap}
-                />
+                {organiser && (
+                  <SwapBar
+                    teams={teams}
+                    gameIndex={gameIndex}
+                    pub={pub}
+                    swapping={swapping}
+                    picked={picked}
+                    now={view}
+                    before={before}
+                    disabled={busy || saving}
+                    onUndo={onUndoSwap}
+                  />
+                )}
                 <div className="act">
                   <CopyButton label="Copy teams" className="btn" text={() => teamsToText(teams, pub)} />
                   {teams.games.length > 1 && (
@@ -178,9 +187,11 @@ export function TeamsScreen({
                   <button type="button" className="btn ghost" onClick={onShuffle} disabled={busy}>
                     {busy ? 'Shuffling…' : 'Shuffle'}
                   </button>
-                  <button type="button" className="btn ghost" onClick={() => setSwapping((on) => !on)}>
-                    {swapping ? 'Done swapping' : 'Swap players'}
-                  </button>
+                  {organiser && (
+                    <button type="button" className="btn ghost" onClick={() => swapMode(!swapping)}>
+                      {swapping ? 'Done swapping' : 'Swap players'}
+                    </button>
+                  )}
                   {organiser && updates > 0 && (
                     <button type="button" className="btn savebtn" onClick={onUpdate} disabled={saving} title="Correct this game in today's match history">
                       Update game {updates}
@@ -215,7 +226,7 @@ export function TeamsScreen({
                       ? 'Copy teams copies every game as plain text for the group chat; Copy game copies just the one on screen. Neither includes ratings.'
                       : 'Copy teams copies every game as plain text for the group chat, without ratings.')}
                 </p>
-                <TeamNotes teams={teams} gameIndex={gameIndex} pub={pub} />
+                <TeamNotes teams={teams} gameIndex={gameIndex} pub={pub} showSwaps={organiser} />
               </>
             ) : (
               <div className="pre">
