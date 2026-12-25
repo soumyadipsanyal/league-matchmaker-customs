@@ -6,6 +6,7 @@ import type { Placement } from '../engine/lineup.ts';
 import { andList, plural } from './format.ts';
 import { adjustFactor, adjustSlot, cleanAdjustments, type Adjustments } from './adjust.ts';
 import { cleanLocks, type RoleLocks } from './locks.ts';
+import { cleanSwaps, type Swap } from './swap.ts';
 
 export type { Placement };
 
@@ -15,6 +16,10 @@ export interface TeamsGame {
   blue: Placement[];
   red: Placement[];
   out: string[];
+  /** Swaps made by hand since the team maker made this game, in order (see swap.ts). */
+  swaps?: Swap[];
+  /** The lineup this game was last saved with (its recordKey), once a swap has changed it. */
+  saved?: string;
 }
 
 /** The night's teams. Holds no ratings, so it is safe to keep in localStorage. */
@@ -120,7 +125,7 @@ export function validTeams(x: unknown, names: Set<string>): Teams | null {
   }
   if (!t.players.every((n) => names.has(n))) return null;
   return {
-    games: t.games,
+    games: t.games.map((g) => ({ ...g, swaps: cleanSwaps(g), saved: typeof g.saved === 'string' ? g.saved : undefined })),
     players: t.players,
     allowed: t.allowed.filter((a) => typeof a === 'string'),
     adjust: cleanAdjustments(t.adjust, names, t.players),

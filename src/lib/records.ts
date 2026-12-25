@@ -27,6 +27,8 @@ export interface RecordNight {
   games: RecordGame[];
   /** The organiser pressed "All matches done": no more games tonight. */
   done?: boolean;
+  /** How many times a saved game has been corrected since. Between two copies of a night, the one with more is the later one. */
+  fixes?: number;
 }
 
 export interface RecordsFile {
@@ -107,12 +109,33 @@ export function addGame(file: RecordsFile, date: string, game: RecordGame): { fi
 }
 
 /**
+ * Puts a corrected lineup in place of a saved game, found by the lineup it was
+ * saved with (its recordKey). Nothing changes if the new lineup is in that
+ * night's record already. Null if neither is.
+ */
+export function replaceGame(file: RecordsFile, date: string, was: string, game: RecordGame): { file: RecordsFile; number: number; changed: boolean } | null {
+  const night = file.nights.find((n) => n.date === date);
+  const keys = night?.games.map(recordKey) ?? [];
+  const already = keys.indexOf(recordKey(game));
+  if (already >= 0) return { file, number: already + 1, changed: false };
+  const at = keys.indexOf(was);
+  if (!night || at < 0) return null;
+  const fixed: RecordNight = { ...night, games: night.games.map((g, i) => (i === at ? game : g)), fixes: (night.fixes ?? 0) + 1 };
+  return { file: { nights: file.nights.map((n) => (n === night ? fixed : n)) }, number: at + 1, changed: true };
+}
+
+/**
  * Joins two copies of the records (e.g. the site's and this device's), keeping
  * each game once. Where the second copy says whether a night is done, it wins.
+ * If only one copy of a night has a game's correction, that copy is the later
+ * one and counts as it stands: joining them would bring the old lineup back.
  */
 export function mergeRecords(a: RecordsFile, b: RecordsFile): RecordsFile {
   let out: RecordsFile = { nights: a.nights.map((n) => ({ ...n, games: [...n.games] })) };
   for (const n of b.nights) {
+    const newer = (n.fixes ?? 0) - (out.nights.find((x) => x.date === n.date)?.fixes ?? 0);
+    if (newer > 0) out = { nights: [...out.nights.filter((x) => x.date !== n.date), { ...n, games: [...n.games] }].sort((x, y) => x.date.localeCompare(y.date)) };
+    if (newer !== 0) continue;
     for (const g of n.games) out = addGame(out, n.date, g).file;
     if (typeof n.done === 'boolean') {
       if (!out.nights.some((x) => x.date === n.date)) out = { nights: [...out.nights, { date: n.date, games: [] }].sort((x, y) => x.date.localeCompare(y.date)) };
@@ -268,6 +291,7 @@ export function validateRecords(data: unknown): string[] {
     const at = `Night ${i + 1}${n?.date ? ` (${n.date})` : ''}`;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(n?.date ?? '')) errs.push(`${at}: "date" must look like 2026-11-27.`);
     if (n?.done !== undefined && typeof n.done !== 'boolean') errs.push(`${at}: "done" must be true or false.`);
+    if (n?.fixes !== undefined && !(Number.isInteger(n.fixes) && n.fixes > 0)) errs.push(`${at}: "fixes" must be a whole number, 1 or more.`);
     if (!Array.isArray(n?.games)) {
       errs.push(`${at}: needs a "games" list.`);
       return;

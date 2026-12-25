@@ -5,6 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addGame, championSpellings, extraFields, formatStats, gameProblems, main, matchEndings, sideTotals, totalsText, type Known } from '../scripts/add-game.ts';
+import { sidesSwapped } from '../src/lib/history.ts';
+import type { RecordsFile } from '../src/lib/records.ts';
 import { ROLES } from '../src/lib/roles.ts';
 import type { StatGame, StatLine, StatsFile } from '../src/lib/stats.ts';
 
@@ -291,6 +293,23 @@ describe('the command', () => {
     expect(printed.match(/K\/D\/A/g)).toHaveLength(night.games.length * 2);
     expect(main(['--totals', '2020-01-02', '--file', stats])).toBe(1);
     expect(read()).toBe(shipped);
+  });
+
+  it('points out sides that are the other way round from the saved lineup, but still takes them', () => {
+    // A game that was both saved and typed in, as shipped and with its sides swapped.
+    const records = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'data', 'match-records.json'), 'utf8')) as RecordsFile;
+    const night = (JSON.parse(shipped) as StatsFile).nights.find((n) => records.nights.some((r) => r.date === n.date))!;
+    const lineup = records.nights.find((r) => r.date === night.date)!.games[0];
+    const typedIn = night.games.find((g) => g.game === 1)!;
+    const flipped = { ...typedIn, blue: typedIn.red, red: typedIn.blue, winner: typedIn.winner === 'blue' ? 'red' : 'blue' };
+    const [right, wrong] = sidesSwapped(lineup, typedIn) ? [flipped, typedIn] : [typedIn, flipped];
+    type(night.date, right);
+    expect(main([typed, '--file', stats, '--replace', '--dry-run'])).toBe(0);
+    expect(printed).not.toMatch(/Check the sides/);
+    type(night.date, wrong);
+    expect(main([typed, '--file', stats, '--replace'])).toBe(0);
+    expect(printed).toMatch(/Check the sides: .*the other way round[\s\S]*Wrote/);
+    expect(errors).toBe('');
   });
 
   it('explains bad input instead of crashing', () => {

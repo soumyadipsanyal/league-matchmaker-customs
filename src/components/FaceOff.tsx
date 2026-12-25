@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import '../styles/organiser.css';
 import { andList, fmt, plural } from '../lib/format.ts';
 import { ROLES, ROLE_SHORT, ROLE_NAME, roleWord } from '../lib/roles.ts';
@@ -8,6 +9,14 @@ import { ChampIcon, RoleIcon } from './Icons.tsx';
 import type { Adjustments } from '../lib/adjust.ts';
 import type { RoleLocks } from '../lib/locks.ts';
 
+/** Swapping by hand: every name can be tapped. */
+export interface Picking {
+  /** The first of the two, once tapped. */
+  picked: string | null;
+  disabled: boolean;
+  onPick: (name: string) => void;
+}
+
 interface Props {
   game: TeamsGame;
   view: GameView | null;
@@ -17,6 +26,7 @@ interface Props {
   adjust?: Adjustments;
   /** Requested roles the teams were made with: whoever is in theirs is marked. */
   locks?: RoleLocks;
+  pick?: Picking;
 }
 
 type Flag = { kind: 'champ' | 'unlisted' | 'notset' | 'off'; text: string };
@@ -33,6 +43,22 @@ function flagFor(p: Placement, slot: Slot | null, pub: PublicPlayer | undefined,
   return null;
 }
 
+/** A player to tap while swapping by hand. */
+function PickButton({ name, label, className = '', pick, children }: { name: string; label: string; className?: string; pick: Picking; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      className={`${className} sw-pick`.trim()}
+      aria-label={label}
+      aria-pressed={pick.picked === name}
+      disabled={pick.disabled}
+      onClick={() => pick.onPick(name)}
+    >
+      {children}
+    </button>
+  );
+}
+
 interface WhoProps {
   p: Placement;
   slot: Slot | null;
@@ -42,12 +68,13 @@ interface WhoProps {
   adj: number;
   /** In the role they asked for tonight. */
   requested: boolean;
+  pick?: Picking;
 }
 
-function Who({ p, slot, pub, champ, side, adj, requested }: WhoProps) {
+function Who({ p, slot, pub, champ, side, adj, requested, pick }: WhoProps) {
   const flag = flagFor(p, slot, pub, champ);
-  return (
-    <div className={`pl ${side}`}>
+  const about = (
+    <>
       <b>
         {p.name}
         {adj > 0 && (
@@ -70,11 +97,17 @@ function Who({ p, slot, pub, champ, side, adj, requested }: WhoProps) {
         ) : (
           <small className={flag.kind === 'off' ? 'off' : 'warn'}>{flag.text}</small>
         ))}
-    </div>
+    </>
+  );
+  if (!pick) return <div className={`pl ${side}`}>{about}</div>;
+  return (
+    <PickButton name={p.name} label={`${p.name}, ${roleWord(p.role)} for ${side === 'b' ? 'blue' : 'red'}`} className={`pl ${side}`} pick={pick}>
+      {about}
+    </PickButton>
   );
 }
 
-export function FaceOff({ game, view, pub, champName, adjust = {}, locks = {} }: Props) {
+export function FaceOff({ game, view, pub, champName, adjust = {}, locks = {}, pick }: Props) {
   const all = [...game.blue, ...game.red];
   const notSet = all.filter((p) => (pub.get(p.name)?.roles.length ?? 1) === 0).map((p) => p.name);
   const unlisted = all
@@ -129,6 +162,7 @@ export function FaceOff({ game, view, pub, champName, adjust = {}, locks = {} }:
                 side="b"
                 adj={adjust[b.name] ?? 0}
                 requested={locks[b.name] === b.role}
+                pick={pick}
               />
               {bs && <div className="nb b">{fmt(bs.value)}</div>}
               {bs && (
@@ -154,6 +188,7 @@ export function FaceOff({ game, view, pub, champName, adjust = {}, locks = {} }:
                 side="r"
                 adj={adjust[rd.name] ?? 0}
                 requested={locks[rd.name] === rd.role}
+                pick={pick}
               />
             </div>
           );
@@ -172,9 +207,24 @@ export function FaceOff({ game, view, pub, champName, adjust = {}, locks = {} }:
         </p>
       )}
       {unlisted.length > 0 && (
-        <p className="flagnote">Last resort: {andList(unlisted)} {unlisted.length === 1 ? 'is' : 'are'} in a role they don't list.</p>
+        <p className="flagnote">
+          {/* By hand it's a choice, not the team maker's last resort. */}
+          {!game.swaps?.length && 'Last resort: '}
+          {andList(unlisted)} {unlisted.length === 1 ? 'is' : 'are'} in a role they don't list.
+        </p>
       )}
-      <p className="bench">{game.out.length ? `Sitting out: ${andList(game.out)}` : 'Nobody sits out this game.'}</p>
+      {pick && game.out.length ? (
+        <div className="bench sw-bench">
+          Sitting out:
+          {game.out.map((name) => (
+            <PickButton key={name} name={name} label={`${name}, sitting out`} pick={pick}>
+              {name}
+            </PickButton>
+          ))}
+        </div>
+      ) : (
+        <p className="bench">{game.out.length ? `Sitting out: ${andList(game.out)}` : 'Nobody sits out this game.'}</p>
+      )}
     </div>
   );
 }

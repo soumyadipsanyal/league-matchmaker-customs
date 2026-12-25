@@ -15,7 +15,7 @@ import { drawSitOrder, sitOrderFromGames } from './engine/rotation.ts';
 import { buildMatchPlayers, cleanAdjustments, type Adjustments } from './lib/adjust.ts';
 import { cleanLocks, type RoleLocks } from './lib/locks.ts';
 import { backgroundFiles } from './lib/assets.ts';
-import { markNightDone, readRecords, saveGame, SaveError, type SaveTarget } from './lib/github.ts';
+import { markNightDone, readRecords, saveGame, SaveError, updateGame, type SaveTarget } from './lib/github.ts';
 import { nightLabel } from './lib/history.ts';
 import { attendance } from './lib/ledger.ts';
 import { decryptJson, WrongPasswordError } from './lib/lock.ts';
@@ -41,7 +41,8 @@ import { playerFromHash } from './lib/routes.ts';
 import type { SaveLockFile, SaveSecret } from './lib/savelock.ts';
 import { unscrambleJson } from './lib/scramble.ts';
 import { load, save } from './lib/storage.ts';
-import { validTeams, type Teams } from './lib/teams.ts';
+import { champsFor, owedAfter, swapPlayers, undoSwap, type ChampFor } from './lib/swap.ts';
+import { validTeams, type Teams, type TeamsGame } from './lib/teams.ts';
 import { HistoryScreen } from './screens/HistoryScreen.tsx';
 import { PlayerScreen } from './screens/PlayerScreen.tsx';
 import { RosterScreen } from './screens/RosterScreen.tsx';
@@ -412,20 +413,37 @@ export function App() {
     }
   }
 
-  /** Organiser only: adds the game on screen to today's match record on GitHub. */
-  async function saveShown() {
-    if (!organiser || !teams) return;
-    const game = toRecordGame(teams.games[Math.min(gameIndex, teams.games.length - 1)]);
+  /** Changes the game on screen by hand: two players trade places, or the last swap is undone. The other games stay as they are. */
+  function changeShown(change: (g: TeamsGame, champFor: ChampFor) => TeamsGame) {
+    if (!teams || !shownGame) return;
+    const changed = change(shownGame, champsFor(ROSTER, teams.allowed));
+    if (changed === shownGame) return;
+    // If tonight's record has the lineup as it was, remember that: saving can then correct that game instead of adding one.
+    const saved = savedAs > 0 ? recordKey(toRecordGame(shownGame)) : shownGame.saved;
+    const next = { ...teams, games: teams.games.map((g) => (g === shownGame ? { ...changed, saved } : g)) };
+    setTeams(next);
+    setOwed(owedAfter(next, ROSTER));
+    setNotice('');
+    setSaveStatus(null);
+  }
+
+  /** Organiser only: adds the game on screen to today's match record on GitHub, or puts it in place of the version saved before it was changed by hand. */
+  async function saveShown(update = false) {
+    if (!organiser || !teams || !shownGame) return;
+    const game = toRecordGame(shownGame);
     const key = recordKey(game);
     if (!organiser.token) {
       setSaveStatus({ key, state: 'error', message: "Saving isn't set up yet: the GitHub save token still needs adding (see the README, npm run set-save-token)." });
       return;
     }
-    setSaveStatus({ key, state: 'saving', message: 'Saving to GitHub…' });
+    setSaveStatus({ key, state: 'saving', message: update ? `Updating game ${updates} on GitHub…` : 'Saving to GitHub…' });
     try {
       // The night is worked out from the records on GitHub, so it carries on tonight's games
       // until "All matches done" is pressed.
-      const res = await saveGame(TARGET, organiser.token, (file) => currentNight(file), game);
+      const res =
+        update && shownGame.saved
+          ? await updateGame(TARGET, organiser.token, today, shownGame.saved, game)
+          : await saveGame(TARGET, organiser.token, (file) => currentNight(file), game);
       setRecordsCache(res.file);
       setFinishStatus(null);
       setSaveStatus({
@@ -433,7 +451,7 @@ export function App() {
         state: 'saved',
         message: res.already
           ? `Already saved as game ${res.number} of ${nightLabel(res.date)}.`
-          : `Saved as game ${res.number} of ${nightLabel(res.date)}. It shows in Match history for everyone in about 2 minutes.`,
+          : `${update ? 'Updated' : 'Saved as'} game ${res.number} of ${nightLabel(res.date)}. It shows in Match history for everyone in about 2 minutes.`,
       });
     } catch (e) {
       setSaveStatus({ key, state: 'error', message: e instanceof SaveError ? e.message : `Couldn't save: ${(e as Error).message}` });
@@ -478,6 +496,8 @@ export function App() {
   const shownGame = teams ? teams.games[Math.min(gameIndex, teams.games.length - 1)] : null;
   const todaysGames = tonight?.games ?? [];
   const savedAs = shownGame ? todaysGames.findIndex((g) => recordKey(g) === recordKey(toRecordGame(shownGame))) + 1 : 0;
+  // Saved tonight, then changed by hand: the saved game this one could correct.
+  const updates = shownGame?.saved && !savedAs ? todaysGames.findIndex((g) => recordKey(g) === shownGame.saved) + 1 : 0;
 
   return (
     <>
@@ -537,14 +557,18 @@ export function App() {
               setSaveStatus(null);
             }}
             onShuffle={shuffle}
+            onSwap={(a, b) => changeShown((g, champFor) => swapPlayers(g, a, b, champFor))}
+            onUndoSwap={() => changeShown(undoSwap)}
             busy={busy === 'shuffle'}
             notice={notice}
             organiser={Boolean(organiser)}
             savedAs={savedAs}
             // Numbered by tonight's record, not by the game tabs of this Make teams.
             nextSave={todaysGames.length + 1}
+            updates={updates}
             saveStatus={saveStatus && shownGame && saveStatus.key === recordKey(toRecordGame(shownGame)) ? saveStatus : null}
-            onSave={saveShown}
+            onSave={() => saveShown()}
+            onUpdate={() => saveShown(true)}
           />
         )}
         {screen === 'history' && <HistoryScreen records={records} showScores={showScores} />}

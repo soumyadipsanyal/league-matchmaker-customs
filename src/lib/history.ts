@@ -24,9 +24,10 @@ export function nightLabel(iso: string): string {
 }
 
 /**
- * True when the scoreboard has a saved game's teams on the other sides from
- * the ones the site suggested (the lobby put them the other way round), so the
- * lineup should be shown flipped to agree with the screenshot and the result.
+ * True when a typed-in scoreboard has a saved game's teams on the other sides.
+ * Either the lobby was set up the other way round or, more often, the sides
+ * were typed in wrongly: the scoreboard's "Team 1" is the team of whoever took
+ * the screenshot, whichever side it was on.
  */
 export function sidesSwapped(saved: { blue: readonly { name: string }[] }, played: { blue: readonly { player: string }[]; red: readonly { player: string }[] }): boolean {
   const onBlue = saved.blue.filter((p) => played.blue.some((l) => l.player === p.name)).length;

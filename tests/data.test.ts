@@ -90,7 +90,7 @@ describe('the shipped data', () => {
     for (const { date, g, at } of games) {
       const s = saved.nights.find((n) => n.date === date)?.games[g.game - 1];
       if (!s) continue;
-      // Sides and roles may differ: the lobby sometimes swaps them.
+      // Sides and roles may differ: the lobby can be set up the other way round, and players sometimes trade roles in it.
       expect(lines(g).map((l) => l.player).sort(), at).toEqual([...s.blue, ...s.red].map((p) => p.name).sort());
     }
   });

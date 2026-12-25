@@ -5,7 +5,7 @@
  * password unlocks it.
  */
 import { fromBase64, toBase64 } from './lock.ts';
-import { addGame, emptyRecords, setDone, validateRecords, type RecordGame, type RecordsFile } from './records.ts';
+import { addGame, emptyRecords, replaceGame, setDone, validateRecords, type RecordGame, type RecordsFile } from './records.ts';
 
 export interface SaveTarget {
   /** "owner/name" */
@@ -96,6 +96,28 @@ export async function saveGame(
       const date = nightOf(current);
       const next = addGame(current, date, game);
       return { file: next.file, message: next.already ? null : `Save game ${next.number} for ${date}`, result: { number: next.number, already: next.already, date } };
+    },
+    f,
+  );
+  return { ...result, file };
+}
+
+/** Puts a corrected lineup in place of a saved game on GitHub. `was` is the lineup it was saved with (its recordKey). */
+export async function updateGame(
+  t: SaveTarget,
+  token: string,
+  date: string,
+  was: string,
+  game: RecordGame,
+  f: Fetch = fetch,
+): Promise<{ number: number; already: boolean; date: string; file: RecordsFile }> {
+  const { file, result } = await updateRecords(
+    t,
+    token,
+    (current) => {
+      const next = replaceGame(current, date, was, game);
+      if (!next) throw new SaveError("The game this would update isn't in tonight's record any more. It may have been changed on another device.");
+      return { file: next.file, message: next.changed ? `Update game ${next.number} for ${date}` : null, result: { number: next.number, already: !next.changed, date } };
     },
     f,
   );

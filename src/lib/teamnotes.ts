@@ -1,13 +1,15 @@
 /**
  * The team maker's decisions in plain words: who's in line to sit out before
- * teams are made, and why each game looks the way it does afterwards. Built
- * from names, roles and sit-outs only, so nothing here can give away a rating.
+ * teams are made, and why each game looks the way it does afterwards. Also
+ * which of its rules a swap by hand breaks. Built from names, roles and
+ * sit-outs only, so nothing here can give away a rating.
  */
 import { andList } from './format.ts';
 import type { SitOutOutlook } from './ledger.ts';
 import { roleWord, type Role } from './roles.ts';
 import type { PublicPlayer } from './roster.ts';
-import type { Teams } from './teams.ts';
+import { beforeSwaps } from './swap.ts';
+import type { Teams, TeamsGame } from './teams.ts';
 
 export interface TeamNote {
   kind: 'out' | 'request' | 'owed' | 'off';
@@ -26,24 +28,37 @@ const numberWord = (n: number) => WORDS[n] ?? String(n);
 /** Off their main role in `role`. Never true with no main roles set (as in playerHistory). */
 const offMain = (p: PublicPlayer | undefined, role: Role) => p !== undefined && p.mains.length > 0 && !p.mains.includes(role);
 
-/**
- * Plain-words notes on one game: who sits out and why, requested roles, who
- * was first in line for a main role, and who is off their main role. Names and
- * roles only, so it reads the same locked or unlocked.
- */
-export function teamNotes(teams: Teams, gameIndex: number, pub: ReadonlyMap<string, PublicPlayer>): TeamNote[] {
-  const game = teams.games[gameIndex];
-  if (!game) return [];
-  const earlier = teams.games.slice(0, gameIndex);
-
-  // First in line for a main role going into this game: whoever was off it in the last game they played.
+/** First in line for a main role going into the next game: whoever was off it in the last of these games they played. */
+function inLine(teams: Teams, games: readonly TeamsGame[], pub: ReadonlyMap<string, PublicPlayer>): Set<string> {
   const owed = new Set(teams.priority);
-  for (const g of earlier) {
+  for (const g of games) {
     for (const p of [...g.blue, ...g.red]) {
       if (offMain(pub.get(p.name), p.role)) owed.add(p.name);
       else owed.delete(p.name);
     }
   }
+  return owed;
+}
+
+const rolesIn = (g: TeamsGame) => new Map([...g.blue, ...g.red].map((p) => [p.name, p.role]));
+
+/**
+ * Plain-words notes on one game: who sits out and why, requested roles, who
+ * was first in line for a main role, and who is off their main role. Names and
+ * roles only, so it reads the same locked or unlocked. The team maker's reasons
+ * are only given for what it decided, never for what a swap by hand changed.
+ */
+export function teamNotes(teams: Teams, gameIndex: number, pub: ReadonlyMap<string, PublicPlayer>): TeamNote[] {
+  const game = teams.games[gameIndex];
+  if (!game) return [];
+  const earlier = teams.games.slice(0, gameIndex);
+  const made = beforeSwaps(game);
+  const madeRole = rolesIn(made);
+
+  // First in line for a main role going into this game. The team maker went by the earlier games as it made them,
+  // so it only had someone down as first in line if they were in both that version and the one with any swaps.
+  const known = inLine(teams, earlier.map((g) => beforeSwaps(g)), pub);
+  const owed = new Set([...inLine(teams, earlier, pub)].filter((name) => known.has(name)));
   // Their last game played isn't the last game if they sat that one out.
   const justOut = new Set(gameIndex > 0 ? earlier[gameIndex - 1].out : teams.history?.lastOut);
 
@@ -52,10 +67,11 @@ export function teamNotes(teams: Teams, gameIndex: number, pub: ReadonlyMap<stri
   const off: TeamNote[] = [];
   for (const { name, role } of [...game.blue, ...game.red]) {
     const player = pub.get(name);
+    const itsChoice = madeRole.get(name) === role;
     if (teams.locks?.[name] === role) {
       requests.push({ kind: 'request', text: `${name} plays ${roleWord(role)} by request.` });
     } else if (offMain(player, role)) {
-      if (owed.has(name)) {
+      if (itsChoice && owed.has(name)) {
         firstInLine.push({ kind: 'owed', text: `${name} is off main two games running: the team maker found no reasonable lineup that avoided it.` });
       } else if (player?.secondary?.includes(role)) {
         off.push({ kind: 'off', text: `${name} is on ${roleWord(role)}, a secondary role.` });
@@ -64,7 +80,7 @@ export function teamNotes(teams: Teams, gameIndex: number, pub: ReadonlyMap<stri
           (teams.roleCounts?.[name]?.[role] ?? 0) + earlier.filter((g) => [...g.blue, ...g.red].some((p) => p.name === name && p.role === role)).length;
         off.push({ kind: 'off', text: `${name} is on ${roleWord(role)}, an off-role${before > 0 ? ` (the ${ordinal(before + 1)} time there lately)` : ''}.` });
       }
-    } else if (owed.has(name) && player?.mains.includes(role)) {
+    } else if (itsChoice && owed.has(name) && player?.mains.includes(role)) {
       const last = justOut.has(name) ? 'in the last game they played' : 'last game';
       firstInLine.push({ kind: 'owed', text: `${name} was off main ${last}, so was first in line: back on ${roleWord(role)}.` });
     }
@@ -72,14 +88,62 @@ export function teamNotes(teams: Teams, gameIndex: number, pub: ReadonlyMap<stri
 
   const out: TeamNote[] = [];
   if (game.out.length) {
-    out.push({
-      kind: 'out',
-      text:
-        `${andList(game.out)} ${game.out.length === 1 ? 'sits' : 'sit'} out this game. That was drawn before the teams were made: ` +
-        `fewest sit-outs first, then a fair draw.${gameIndex > 0 ? ' Nobody sits out twice before everyone has once.' : ''}`,
-    });
+    const drawn = (g: TeamsGame) => andList(g.out) === andList(beforeSwaps(g).out);
+    const why = drawn(game)
+      ? 'That was drawn before the teams were made: fewest sit-outs first, then a fair draw.'
+      : `That was changed by hand: the draw had ${andList(made.out)}.`;
+    const rule = gameIndex > 0 && [...earlier, game].every(drawn) ? ' Nobody sits out twice before everyone has once.' : '';
+    out.push({ kind: 'out', text: `${andList(game.out)} ${game.out.length === 1 ? 'sits' : 'sit'} out this game. ${why}${rule}` });
   }
   return [...out, ...requests, ...firstInLine, ...off];
+}
+
+/**
+ * The team maker's rules that this game's swaps by hand break, a sentence
+ * each. Only what the swaps changed: a rule it had already had to break itself
+ * isn't mentioned again. Top-lane pools hint at who is rated alike, so they
+ * only come up when `unlocked`.
+ */
+export function swapWarnings(teams: Teams, gameIndex: number, pub: ReadonlyMap<string, PublicPlayer>, unlocked: boolean): string[] {
+  const game = teams.games[gameIndex];
+  if (!game?.swaps?.length) return [];
+  const made = beforeSwaps(game);
+  const madeRole = rolesIn(made);
+  const later = teams.games.slice(gameIndex + 1);
+  const lines: string[] = [];
+
+  // Nobody sits out twice before everyone has once, nor two games running.
+  for (const name of game.out.filter((n) => !made.out.includes(n))) {
+    const others = teams.games.flatMap((g, i) => (i !== gameIndex && g.out.includes(name) ? [String(i + 1)] : []));
+    if (others.length) lines.push(`${name} also sits out ${others.length === 1 ? 'game' : 'games'} ${andList(others)}.`);
+    if (gameIndex === 0 && teams.history?.lastOut.includes(name)) lines.push(`${name} also sat out their last game.`);
+  }
+
+  // Nobody is off their main role two games running, unless they asked to be.
+  const owed = inLine(teams, teams.games.slice(0, gameIndex), pub);
+  for (const { name, role } of [...game.blue, ...game.red]) {
+    const player = pub.get(name);
+    const was = madeRole.get(name);
+    if (!offMain(player, role) || (was && offMain(player, was)) || teams.locks?.[name] === role) continue;
+    if (owed.has(name)) lines.push(`${name} was off main in their last game too.`);
+    const next = later.findIndex((g) => rolesIn(g).has(name));
+    if (next >= 0 && offMain(player, rolesIn(later[next]).get(name)!)) lines.push(`${name} is off main in game ${gameIndex + next + 2} too.`);
+  }
+
+  // The two top laners come from the same pool.
+  const tops = (g: TeamsGame) => [g.blue[0].name, g.red[0].name];
+  const poolsClash = (g: TeamsGame) => {
+    const [a, b] = tops(g).map((name) => pub.get(name)?.topPool);
+    return Boolean(a && b && a !== b);
+  };
+  if (unlocked && poolsClash(game) && !poolsClash(made)) lines.push(`${andList(tops(game))} are from different top-lane pools.`);
+
+  // Requested roles come first.
+  for (const [name, role] of rolesIn(game)) {
+    const asked = teams.locks?.[name];
+    if (asked && asked !== role && madeRole.get(name) === asked) lines.push(`${name} asked for ${roleWord(asked)}.`);
+  }
+  return lines;
 }
 
 /** The outlook for the next game made, in sentences: who is certain to sit out, who the rest are drawn from, and who can't. */

@@ -47,6 +47,7 @@ export function useBrokenImages(): ReadonlySet<string> {
       return () => listeners.delete(l);
     },
     () => brokenVersion,
+    () => brokenVersion, // for tests, which render to text
   );
   return broken;
 }

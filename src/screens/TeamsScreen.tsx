@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { FaceOff } from '../components/FaceOff.tsx';
 import { RiftBoard } from '../components/RiftBoard.tsx';
+import { SwapBar } from '../components/SwapBar.tsx';
 import { TeamNotes } from '../components/TeamNotes.tsx';
 import { copyText } from '../lib/clipboard.ts';
 import { plural } from '../lib/format.ts';
 import { ROLES, ROLE_NAME } from '../lib/roles.ts';
 import type { Player, PublicPlayer } from '../lib/roster.ts';
+import { beforeSwaps, canSwap, champsFor } from '../lib/swap.ts';
 import { champName, gameView, teamsToText, type Placement, type Teams } from '../lib/teams.ts';
 
 export interface SaveStatus {
@@ -23,6 +25,9 @@ interface Props {
   gameIndex: number;
   onGame: (i: number) => void;
   onShuffle: () => void;
+  /** Two players in the game on screen trade places. */
+  onSwap: (a: string, b: string) => void;
+  onUndoSwap: () => void;
   busy: boolean;
   notice: string;
   /** Unlocked with the master password: Save is available. */
@@ -31,8 +36,11 @@ interface Props {
   savedAs: number;
   /** The number the game on screen would get if saved now: tonight's saved games + 1. */
   nextSave: number;
+  /** The game in tonight's record this one was saved as before it was changed by hand (else 0). */
+  updates: number;
   saveStatus: SaveStatus | null;
   onSave: () => void;
+  onUpdate: () => void;
 }
 
 /** Copies some text, and says for a moment whether it worked. Each button keeps its own feedback. */
@@ -55,9 +63,49 @@ function CopyButton({ label, text, className }: { label: string; text: () => str
   );
 }
 
-export function TeamsScreen({ teams, pub, rated, drop, gameIndex, onGame, onShuffle, busy, notice, organiser, savedAs, nextSave, saveStatus, onSave }: Props) {
+export function TeamsScreen({
+  teams,
+  pub,
+  rated,
+  drop,
+  gameIndex,
+  onGame,
+  onShuffle,
+  onSwap,
+  onUndoSwap,
+  busy,
+  notice,
+  organiser,
+  savedAs,
+  nextSave,
+  updates,
+  saveStatus,
+  onSave,
+  onUpdate,
+}: Props) {
+  /** Swapping by hand: names can be tapped. */
+  const [swapping, setSwapping] = useState(false);
+  /** The first of the two, once tapped, and the game it was tapped in. */
+  const [first, setFirst] = useState<{ name: string; board: string } | null>(null);
+
   const game = teams?.games[Math.min(gameIndex, teams.games.length - 1)] ?? null;
   const view = game && rated ? gameView(game, rated, drop, teams?.adjust) : null;
+  const before = teams && game?.swaps?.length && rated ? gameView(beforeSwaps(game, champsFor(rated, teams.allowed)), rated, drop, teams.adjust) : null;
+  const saving = saveStatus?.state === 'saving';
+  const board = `${teams?.seq ?? 0}:${gameIndex}`;
+  const picked = swapping && first?.board === board ? first.name : null;
+
+  function pick(name: string) {
+    if (!game) return;
+    if (picked !== null && canSwap(game, picked, name)) {
+      onSwap(picked, name);
+      setFirst(null);
+    } else {
+      // The first of two, the same one again (cancel), or a second one who's sitting out too (start again from them).
+      setFirst(picked === name ? null : { name, board });
+    }
+  }
+
   const name = (p: Placement) => (p.champ ? champName(pub, p.name, p.champ) : '');
   const unlocked = Boolean(rated);
 
@@ -82,7 +130,7 @@ export function TeamsScreen({ teams, pub, rated, drop, gameIndex, onGame, onShuf
           )}
         </div>
         <div className="stage">
-          <RiftBoard game={game} view={view} animKey={`${teams?.seq ?? 0}:${gameIndex}`} champName={name} label={label} />
+          <RiftBoard game={game} view={view} animKey={board} champName={name} label={label} />
           <section className="sheet" aria-labelledby="sheet-title">
             {teams && game ? (
               <>
@@ -96,7 +144,26 @@ export function TeamsScreen({ teams, pub, rated, drop, gameIndex, onGame, onShuf
                     </div>
                   </div>
                 </div>
-                <FaceOff game={game} view={view} pub={pub} champName={name} adjust={teams.adjust} locks={teams.locks} />
+                <FaceOff
+                  game={game}
+                  view={view}
+                  pub={pub}
+                  champName={name}
+                  adjust={teams.adjust}
+                  locks={teams.locks}
+                  pick={swapping ? { picked, disabled: busy || saving, onPick: pick } : undefined}
+                />
+                <SwapBar
+                  teams={teams}
+                  gameIndex={gameIndex}
+                  pub={pub}
+                  swapping={swapping}
+                  picked={picked}
+                  now={view}
+                  before={before}
+                  disabled={busy || saving}
+                  onUndo={onUndoSwap}
+                />
                 <div className="act">
                   <CopyButton label="Copy teams" className="btn" text={() => teamsToText(teams, pub)} />
                   {teams.games.length > 1 && (
@@ -111,18 +178,32 @@ export function TeamsScreen({ teams, pub, rated, drop, gameIndex, onGame, onShuf
                   <button type="button" className="btn ghost" onClick={onShuffle} disabled={busy}>
                     {busy ? 'Shuffling…' : 'Shuffle'}
                   </button>
+                  <button type="button" className="btn ghost" onClick={() => setSwapping((on) => !on)}>
+                    {swapping ? 'Done swapping' : 'Swap players'}
+                  </button>
+                  {organiser && updates > 0 && (
+                    <button type="button" className="btn savebtn" onClick={onUpdate} disabled={saving} title="Correct this game in today's match history">
+                      Update game {updates}
+                    </button>
+                  )}
                   {organiser && (
                     <button
                       type="button"
-                      className="btn savebtn"
+                      className={`btn ${updates > 0 ? 'ghost' : 'savebtn'}`}
                       onClick={onSave}
-                      disabled={savedAs > 0 || saveStatus?.state === 'saving'}
+                      disabled={savedAs > 0 || saving}
                       title="Add this game to today's match history"
                     >
-                      {saveStatus?.state === 'saving' ? 'Saving…' : savedAs > 0 ? `Saved as game ${savedAs}` : `Save as game ${nextSave}`}
+                      {/* With two save buttons, the line underneath says which one is at work. */}
+                      {saving && updates === 0 ? 'Saving…' : savedAs > 0 ? `Saved as game ${savedAs}` : `Save as game ${nextSave}`}
                     </button>
                   )}
                 </div>
+                {organiser && updates > 0 && !saveStatus && (
+                  <p className="note">
+                    You saved this as game {updates} before changing it. Update game {updates} to correct that one, or save this as another game.
+                  </p>
+                )}
                 {organiser && saveStatus && (
                   <p className={`note savenote ${saveStatus.state}`} role="status">
                     {saveStatus.message}

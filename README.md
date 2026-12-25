@@ -90,7 +90,7 @@ npm run check-dist
 - `tests/roster.private.test.ts` checks the rating maths on real players from the roster. It's gitignored because it spells out their ratings.
 - Opening the shipped roster with the real password runs when `ROSTER_PASSWORD` is set.
 
-It also covers what the newer pages work out: the performance score, the sit-out and off-role ledger, the rating check, the player pages, the "Why these teams" notes, the recap text and the `add-game` script. `tests/data.test.ts` checks the shipped data itself: every name in the stats is on the roster, every champion has an icon, every game has a screenshot, each side has its five roles once, and one side's kills never exceed the other's deaths.
+It also covers what the newer pages work out: the performance score, the sit-out and off-role ledger, the rating check, the player pages, the "Why these teams" notes, swapping players by hand, the recap text and the `add-game` script. `tests/data.test.ts` checks the shipped data itself: every name in the stats is on the roster, every champion has an icon, every game has a screenshot, each side has its five roles once, and one side's kills never exceed the other's deaths.
 
 ## Images
 
@@ -106,6 +106,8 @@ Official icons are optional. Drop PNGs into `public/assets` with these exact nam
 The master password unlocks everything the normal one does, plus the performance scores, the **Rankings** tab (see "Rankings and the rating check", below) and a **Save game** button on the Teams tab. The button adds the game on screen (names, roles and who sat out) to tonight's record in `src/data/match-records.json`, straight into the GitHub repo, so it shows in **Match history** for everyone after the site rebuilds (about 2 minutes).
 
 A night stays open, however late you play, until the organiser presses **All matches done** on the Tonight tab (next to **Use today's match record**). That marks the night finished on GitHub: everyone sees "All matches done" on the Tonight tab and in Match history, with a note that the games will be up in Match history and Stats soon, and the next game saved starts a new night. Pressing it again reopens the night, and so does saving another game into it. If nobody presses it, a night more than a day old closes by itself, and a new night is dated by the clock (games before 6 am count for the night before).
+
+If you swap two players in a game you've already saved that night (see **Swap players**, under "How teams are made"), **Update game N** corrects the saved game, and **Save as game N** still adds the new lineup as another one. Each correction adds one to the night's `fixes` in `match-records.json`, which tells a device with an older copy to drop it. To correct or remove a saved game in the file yourself, raise `fixes` by one too (or add `"fixes": 1`), or the old lineup comes back on the device that saved it.
 
 On the Tonight tab, **Use today's match record** makes the next teams carry on from today's saved games, read fresh from GitHub:
 
@@ -162,6 +164,8 @@ In the players table, gold, silver and bronze stars mark the top three in each s
 
 The game is checked first: every player is on the roster and appears once; every champion has an icon in `public/assets/champions` and is spelt the way it already is in the file; each side has its five roles once; one side's kills are no more than the other's deaths; the game's number is the night's next one; and no field is misspelt. If anything is wrong, nothing is written. Then each side's kills, deaths, assists, gold and damage are printed, to compare with the totals on the scoreboard. `--dry-run` checks without writing, `--replace` overwrites a game that is already there (and refuses if it isn't), and `npm run add-game -- --totals 2026-12-17` prints the totals of a night already in the file. The file keeps its layout, one player per line.
 
+**Which team was blue:** the scoreboard doesn't show it. Its "Team 1" is always the team of whoever took the screenshot. The lineup saved on the site has the right sides if the lobby was set up like it; the game's replay, or League's own log of it on a PC that played (`Logs/GameLogs` in the League folder), settles any doubt. If the sides are the other way round from the saved lineup, the script says so, and still adds the game.
+
 ### Player pages
 
 Every player's name on the site links to their own page (`#player/Name`): their record at a glance, every stat from the Stats tab's full version for all roles together, for each role and for each champion they've played, every game with the same stats for that game alone, the player opposite them and the gold difference, who they've played with and against, the records they hold, and their sit-outs and roles as the team maker counts them.
@@ -203,6 +207,7 @@ None of this changes how teams are made; it shows what the team maker already kn
 - **Who sits out is decided first, before any teams are made**, never to make the games better. Whoever has sat out least on earlier nights goes first (saved games count by themselves; nights that weren't saved can be typed into `src/data/sitout-history.json`, e.g. week 1: Ere and Ridwan once each), and everyone level on that has an equal chance: a random draw. Within a night sit-outs rotate: nobody sits out twice before everyone has sat out once, and whoever sat out plays the next game.
 - Then each game's ten is balanced exactly, around those sit-outs. **Shuffle** keeps the same sit-outs and only changes the teams.
 - **Shuffle** picks another lineup within 0.5 of the best.
+- **Swap players** (Teams) changes the game on screen by hand: tap two players and they trade places, whether that's team, role or a seat on the bench. Unlocked, it shows the gap and balance score now and before the swaps. It points out a swap that breaks one of these rules (someone sitting out twice, or off main two games running, top laners from different pools, a request not kept) but never stops it. **Undo** takes swaps back one at a time. The other games stay as they are, and whoever ends up off their main role is first in line for it at the next **Make teams**. **Shuffle** drops the swaps and goes back to the drawn sit-outs.
 - **Request a role** (under Adjust for tonight): pick a player and the role they want, e.g. Envy wants ADC. Who sits out is still drawn first; then they play that role in every game they're in, ahead of every other rule (even the top-lane pools give way if they must), and the teams are balanced around them with all the usual rules. Up to two players per role, one on each team. Shuffle keeps the requests; remove them when they're done.
 - **Adjust for tonight** (under the player list) lowers a player's overall skill by up to 50% for tonight's teams only, e.g. if someone's ill or on a borrowed laptop. Every role and one-trick drops by that much; saved ratings don't change. The teams remember the adjustments they were made with, and a small "−20%" tag shows next to that player.
 

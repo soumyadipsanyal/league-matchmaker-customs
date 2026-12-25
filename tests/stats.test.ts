@@ -123,7 +123,7 @@ describe('match history', () => {
     expect(s.other).toEqual(['assets/history/2026-11-26/team-photo.jpg']);
   });
 
-  it('notices when the lobby put the saved teams on the other sides', () => {
+  it('notices when a scoreboard has the saved teams on the other sides', () => {
     const names = (side: StatLine[]) => side.map((l) => ({ name: l.player }));
     expect(sidesSwapped({ blue: names(game.blue) }, game)).toBe(false);
     expect(sidesSwapped({ blue: names(game.red) }, game)).toBe(true);

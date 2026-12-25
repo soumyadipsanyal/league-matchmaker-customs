@@ -6,7 +6,8 @@
  * { "date": "2026-11-26", "game": { ...a game as in match-stats.json... } }.
  * The game is checked first (names, champions, roles, numbers) and nothing is
  * written if anything is wrong. Each side's totals are then printed, to compare
- * with the scoreboard.
+ * with the scoreboard, and a note if the lineup saved for that game has blue and
+ * red the other way round.
  *
  * Games go in one after another: "game" must be the night's next number (1 for
  * a new night). Champions must be spelt as they already are in the stats file.
@@ -23,10 +24,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { sidesSwapped } from '../src/lib/history.ts';
+import type { RecordsFile } from '../src/lib/records.ts';
 import { ROLES, ROLE_NAME } from '../src/lib/roles.ts';
 import type { LockedRosterFile } from '../src/lib/roster.ts';
 import { champKey, OBJECTIVE_KEYS, validateStats, type StatGame, type StatLine, type StatsFile } from '../src/lib/stats.ts';
-import { LOCKED_ROSTER, rel, ROOT } from './lib/paths.ts';
+import { LOCKED_ROSTER, MATCH_RECORDS, rel, ROOT } from './lib/paths.ts';
 
 const STATS_FILE = path.join(ROOT, 'src', 'data', 'match-stats.json');
 const CHAMPION_ICONS = path.join(ROOT, 'public', 'assets', 'champions');
@@ -266,6 +269,13 @@ function run(argv: string[]) {
   if (problems.length) throw fixFirst(positionals[0], problems);
 
   console.log(`${totalsText(date, game)}\n`);
+  // Only a note: the lobby may really have been set up the other way round.
+  const saved = (readJson(MATCH_RECORDS).data as RecordsFile).nights.find((n) => n.date === date)?.games[game.game - 1];
+  if (saved && sidesSwapped(saved, game)) {
+    console.log(
+      `Check the sides: the lineup saved for this game has blue and red the other way round. The scoreboard's "Team 1" is the team of whoever took the screenshot, not always blue.\n`,
+    );
+  }
   if (opts['dry-run']) {
     console.log('Dry run: the game is fine, and nothing was written.');
     return;

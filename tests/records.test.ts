@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { markNightDone, readRecords, saveGame, SaveError, type SaveTarget } from '../src/lib/github.ts';
+import { markNightDone, readRecords, saveGame, SaveError, updateGame, type SaveTarget } from '../src/lib/github.ts';
 import { decryptJson, toBase64, WrongPasswordError } from '../src/lib/lock.ts';
 import {
   addGame,
@@ -11,6 +11,7 @@ import {
   nightState,
   recentlyFinished,
   recordKey,
+  replaceGame,
   setDone,
   validateRecords,
   type RecordGame,
@@ -68,6 +69,54 @@ describe("today's match record", () => {
   });
 });
 
+describe('correcting a saved game', () => {
+  const night = '2026-11-27';
+  const saved = addGame(addGame(emptyRecords(), '2026-11-20', g1).file, night, g1).file;
+  const both = addGame(saved, night, g2).file;
+  /** Game 1 with D and E having traded roles. */
+  const fixed = game(['A', 'B', 'C', 'E', 'D'], ['F', 'G', 'H', 'I', 'J'], ['K', 'L']);
+
+  it('puts the new lineup in its place, on that night only', () => {
+    const res = replaceGame(both, night, recordKey(g1), fixed)!;
+    expect(res).toMatchObject({ number: 1, changed: true });
+    expect(res.file.nights).toEqual([both.nights[0], { date: night, games: [fixed, g2], fixes: 1 }]);
+    expect(validateRecords(res.file)).toEqual([]);
+    expect(both.nights[1].games[0]).toBe(g1);
+    // A second correction counts on, and a finished night stays finished.
+    const done = setDone(res.file, night, true).file;
+    expect(replaceGame(done, night, recordKey(fixed), g1)!.file.nights[1]).toEqual({ date: night, games: [g1, g2], fixes: 2, done: true });
+  });
+
+  it('changes nothing if that lineup is there already, and finds nothing to correct if neither is', () => {
+    expect(replaceGame(both, night, recordKey(g1), g2)).toEqual({ file: both, number: 2, changed: false });
+    const again = replaceGame(replaceGame(both, night, recordKey(g1), fixed)!.file, night, recordKey(g1), fixed)!;
+    expect(again).toMatchObject({ number: 1, changed: false });
+    expect(replaceGame(saved, night, recordKey(g2), fixed)).toBeNull();
+    expect(replaceGame(saved, '2026-12-04', recordKey(g1), fixed)).toBeNull();
+  });
+
+  it("isn't brought back by an older copy, whichever way round the two are joined", () => {
+    const later = replaceGame(both, night, recordKey(g1), fixed)!.file;
+    for (const merged of [mergeRecords(both, later), mergeRecords(later, both), mergeRecords(saved, later), mergeRecords(emptyRecords(), later)]) {
+      expect(merged.nights.at(-1)).toEqual({ date: night, games: [fixed, g2], fixes: 1 });
+    }
+    expect(mergeRecords(both, later).nights[0]).toEqual(both.nights[0]);
+    // Games saved after the correction still add up.
+    const g3 = game(['L', 'B', 'C', 'D', 'E'], ['K', 'G', 'H', 'I', 'J'], ['A', 'F']);
+    const more = addGame(later, night, g3).file;
+    expect(more.nights[1].fixes).toBe(1);
+    expect(mergeRecords(later, more).nights[1].games).toEqual([fixed, g2, g3]);
+    expect(mergeRecords(more, later).nights[1].games).toEqual([fixed, g2, g3]);
+    // Taken out of the file by hand, with the count raised.
+    const without = { nights: [{ date: night, games: [g2], fixes: 2 }] };
+    expect(mergeRecords(without, later).nights.at(-1)!.games).toEqual([g2]);
+  });
+
+  it('checks the count of corrections', () => {
+    for (const fixes of [0, 1.5, '1', null]) expect(validateRecords({ nights: [{ date: night, games: [g1], fixes }] }), String(fixes)).toEqual([`Night 1 (${night}): "fixes" must be a whole number, 1 or more.`]);
+  });
+});
+
 /** A pretend GitHub contents API for one file. */
 function fakeGitHub(opts: { start?: RecordsFile | null; token?: string; conflictOnce?: boolean } = {}) {
   let content: string | null = opts.start ? toBase64(new TextEncoder().encode(JSON.stringify(opts.start))) : null;
@@ -122,6 +171,22 @@ describe('saving to GitHub', () => {
     const res = await saveGame(target, 'good', () => '2026-11-27', g1, gh.f);
     expect(res.already).toBe(false);
     expect(gh.puts.length).toBe(2);
+  });
+
+  it('corrects a saved game, once', async () => {
+    const start = addGame(addGame(emptyRecords(), '2026-11-27', g1).file, '2026-11-27', g2).file;
+    const gh = fakeGitHub({ start, conflictOnce: true });
+    const fixed = { ...g2, blue: g2.blue.map((p, i) => ({ ...p, name: g2.blue[(i + 1) % 5].name })) };
+    const res = await updateGame(target, 'good', '2026-11-27', recordKey(g2), fixed, gh.f);
+    expect(res).toMatchObject({ number: 2, already: false, date: '2026-11-27' });
+    const { file } = await gh.read();
+    expect(file).toEqual(res.file);
+    expect(file.nights).toEqual([{ date: '2026-11-27', games: [g1, fixed], fixes: 1 }]);
+    // Pressed again (or on a second device): nothing more to save.
+    expect(await updateGame(target, 'good', '2026-11-27', recordKey(g2), fixed, gh.f)).toMatchObject({ number: 2, already: true });
+    expect(gh.puts.map((p) => p.message)).toEqual(['Update game 2 for 2026-11-27', 'Update game 2 for 2026-11-27']); // the first met a clash
+    await expect(updateGame(target, 'good', '2026-11-27', 'no such lineup', g2, gh.f)).rejects.toBeInstanceOf(SaveError);
+    expect(gh.puts).toHaveLength(2);
   });
 
   it('explains a refused token', async () => {

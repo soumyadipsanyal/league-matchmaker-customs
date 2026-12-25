@@ -46,6 +46,13 @@ export function RiftBoard({ game, view, animKey, champName, label }: Props) {
   const mapUrl = broken.has(MAP_PATH) ? null : assetUrl(MAP_PATH);
   // The map picture and the drawn board have their lanes in different places.
   const layout = mapUrl ? BOARD.image : BOARD.drawn;
+  // Each magnet belongs to its player, so two who are swapped by hand slide past each other. Kept in name order:
+  // a magnet moved about in the page would jump instead.
+  const magnets = game
+    ? ORDER.map(([s, r], i) => ({ s, r, i, p: (s === 'blue' ? game.blue : game.red)[ROLES.indexOf(r)] })).sort((a, b) => a.p.name.localeCompare(b.p.name))
+    : [];
+  // New teams leave base one after another. Once a game has been swapped about, its magnets move at once.
+  const oneByOne = game?.swaps === undefined;
 
   return (
     <div ref={ref} className={`rift${out ? ' shown' : ''}`} role="img" aria-label={label}>
@@ -66,32 +73,29 @@ export function RiftBoard({ game, view, animKey, champName, label }: Props) {
         ))}
       </div>
       <div aria-hidden="true">
-        {game &&
-          ORDER.map(([s, r], i) => {
-            const k = ROLES.indexOf(r);
-            const p = (s === 'blue' ? game.blue : game.red)[k];
-            const slot = view ? (s === 'blue' ? view.blue : view.red)[k] : null;
-            const pos = out ? layout.slots[s][r] : layout.home[s];
-            const cfg = layout.slots[s][r];
-            const champ = p.champ ? champName(p) : null;
-            return (
-              <div
-                key={`tok-${s}-${r}`}
-                className={`tok ${s} l-${cfg.label} h-${cfg.badge}${out ? ' on' : ' jump'}`}
-                style={{ left: `${pos.x}%`, top: `${pos.y}%`, transitionDelay: out ? `${i * 60}ms` : '0ms' }}
-                title={`${p.name}, ${ROLE_NAME[r].toLowerCase()}${champ ? ` on ${champ}` : ''}${slot ? `: ${fmt(slot.value)}` : ''}`}
-              >
-                <div className="disc">
-                  {slot ? <span className="n">{fmt1(slot.value)}</span> : <RoleIcon role={r} className="dgl" title="" />}
-                  {p.champ && champ && <ChampIcon champ={champ} champKey={p.champ} className="badge" />}
-                </div>
-                <div className="lab">
-                  <b>{p.name}</b>
-                  {champ && <i>{champ}</i>}
-                </div>
+        {magnets.map(({ s, r, i, p }) => {
+          const slot = view ? (s === 'blue' ? view.blue : view.red)[ROLES.indexOf(r)] : null;
+          const pos = out ? layout.slots[s][r] : layout.home[s];
+          const cfg = layout.slots[s][r];
+          const champ = p.champ ? champName(p) : null;
+          return (
+            <div
+              key={p.name}
+              className={`tok ${s} l-${cfg.label} h-${cfg.badge}${out ? ' on' : ' jump'}`}
+              style={{ left: `${pos.x}%`, top: `${pos.y}%`, zIndex: 3 + i, transitionDelay: out && oneByOne ? `${i * 60}ms` : '0ms' }}
+              title={`${p.name}, ${ROLE_NAME[r].toLowerCase()}${champ ? ` on ${champ}` : ''}${slot ? `: ${fmt(slot.value)}` : ''}`}
+            >
+              <div className="disc">
+                {slot ? <span className="n">{fmt1(slot.value)}</span> : <RoleIcon role={r} className="dgl" title="" />}
+                {p.champ && champ && <ChampIcon champ={champ} champKey={p.champ} className="badge" />}
               </div>
-            );
-          })}
+              <div className="lab">
+                <b>{p.name}</b>
+                {champ && <i>{champ}</i>}
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
